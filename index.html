@@ -127,6 +127,11 @@
   .stage-tag{position:absolute;left:14px;top:12px;font-size:12px;color:var(--sub);background:rgba(255,255,255,.82);padding:4px 10px;border-radius:8px;z-index:2}
 .stage-act{position:absolute;right:14px;top:12px;font-size:12px;color:var(--teal);background:rgba(255,255,255,.9);border:1px solid rgba(13,110,102,.25);padding:4px 10px;border-radius:8px;z-index:2}
   .stage-fallback{padding:34px 20px;text-align:center;color:var(--sub);font-size:13px;line-height:1.8}
+  /* 2D 扁平卡通通道 */
+  .stage3d svg.av2{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+  .stage-switch{position:absolute;left:14px;top:44px;display:flex;gap:4px;z-index:3}
+  .stage-switch button{font:inherit;font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid rgba(13,110,102,.28);background:rgba(255,255,255,.9);color:var(--sub);cursor:pointer}
+  .stage-switch button.on{background:var(--teal);border-color:var(--teal);color:#fff}
   .stage-note{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;font-size:11px;color:var(--sub);background:rgba(255,255,255,.86);padding:3px 10px;border-radius:8px;z-index:2;white-space:nowrap}
 </style>
 </head>
@@ -388,7 +393,7 @@ function findSignByText(text){
 }
 
 /* ================= 通用状态 ================= */
-const state = { view:"home", src:"zh", tgt:"en", bankIndex:null, signActive:null, signStream:null, lastResult:null, convo:[], offline:false };
+const state = { view:"home", src:"zh", tgt:"en", bankIndex:null, signActive:null, signStream:null, lastResult:null, convo:[], offline:false, avatarMode:"2d" };
 const $ = sel => document.querySelector(sel);
 const app = $("#app");
 
@@ -496,7 +501,7 @@ function dialectToZh(text, from){
 function route(){
   const hash = location.hash.replace("#/","") || "home";
   state.view = hash;
-  if(hash!=="sign"){ try{stopAutoDemo(); stopStage3d();}catch(e){} }
+  if(hash!=="sign"){ try{stopAutoDemo(); stopStage();}catch(e){} }
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active", a.dataset.v===hash));
   if(hash==="translate") renderTranslate();
   else if(hash==="sign") renderSign();
@@ -1243,6 +1248,264 @@ function applyPose(i,t){
   const tp=bG("torso");
   if(p.body&&tp) tp.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.body[0],p.body[1],p.body[2])));
 }
+/* ==================== 2D 扁平卡通形象「小语」（默认演示通道） ====================
+ * 和 3D 通道共用同一张姿态表 SIGN_POSE：3D 走两骨 IK 摆骨骼，这里把同一个手腕目标点、
+ * 同一份手指方向投影到平面，用 SVG 画一个 2D 纸片人。所以两个通道的手位是一致的，
+ * 2D 负责好看（答辩演示），3D 负责证明底层是真正的骨骼姿态系统。
+ */
+const AV2 = { ready:false, raf:0, signIdx:0, t0:0, freeze:false, arms:null, root:null, head:null, eyes:[], svg:null, R:null, L:null };
+const AV2S = { S:380, cx:214, cy:470, shX:0.092, shY:0.641, up:0.165, fo:0.145, hk:0.95 };
+const A2X = x=>AV2S.cx + x*AV2S.S;
+const A2Y = y=>AV2S.cy - y*AV2S.S;
+
+/* 六套手型（画在 44×60 的格子里，腕点在 (22,60)，手指朝上） */
+function av2HandArt(kind){
+  const SK="#fad8bd", SK2="#f7cbad", LN="#dfa47f";
+  const st=`fill="${SK}" stroke="${LN}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
+  const rect=(x,y,w,h,r)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${st}/>`;
+  const curve=(d,w)=>`<path d="${d}" fill="none" stroke="${LN}" stroke-width="${w+1.6}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${SK}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const palm=rect(11,26,22,32,10);
+  const fistBase=rect(9,26,26,32,13);
+  switch(kind){
+    case "fist":
+      return `${fistBase}
+        ${curve("M 12 34 C 16 30 24 30 28 34", 9)}
+        <path d="M 17 29 V 33 M 22 28.5 V 33 M 27 29 V 33" stroke="${LN}" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>`;
+    case "thumbs":
+      return `${rect(10,28,24,30,12)}${rect(17.5,5,8.4,26,4.2)}
+        ${curve("M 11 36 C 15 32 21 32 24 35", 8)}`;
+    case "point":
+      return `${rect(10,27,24,31,12)}${rect(12.5,2.5,7.6,27,3.8)}
+        <path d="M 21 30 V 34 M 26 30.5 V 34" stroke="${LN}" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>`;
+    case "pinch":
+      return `${palm}
+        ${curve("M 15 31 C 13 19 17 9.5 21.5 9", 6.2)}
+        ${curve("M 5.5 36 C 7 23 13 13 20 9.5", 6.4)}
+        ${rect(23,31,6.4,9,3.2)}${rect(29,30.5,6,9,3)}`;
+    case "cup":
+      return `${rect(12,32,22,26,11)}
+        ${curve("M 15 34 C 13 22 16 16 18 18", 6)}
+        ${curve("M 21 32 C 20 20 23 16.5 25 18.5", 6)}
+        ${curve("M 27 32 C 27 20 30 16.5 32 18.5", 6)}
+        ${curve("M 33 34 C 34 23 37 19.5 39 21.5", 5.8)}
+        ${curve("M 9 38 C 9 30 12 24 15 22", 5.8)}`;
+    default: /* open：五指张开的掌 */
+      return `${palm}
+        ${rect(11.2,9,6.2,21,3.1)}${rect(17.6,6,6.2,24,3.1)}${rect(24,8,6.2,22,3.1)}${rect(30.2,14,5.8,16,2.9)}
+        <g transform="rotate(-26 9 35)">${rect(2.6,27,6.6,17,3.3)}</g>`;
+  }
+}
+
+/* 静态身体：直接按世界坐标画（外层 g 做平移 + 上下翻转），和 3D 的 Q 版比例对齐 */
+function av2BodyArt(){
+  return `
+  <ellipse cx="0" cy="0.026" rx="0.300" ry="0.038" fill="#0d6e66" opacity=".09"/>
+  <!-- 双腿 + 鞋 -->
+  <rect x="-0.134" y="0.108" width="0.130" height="0.322" rx="0.062" fill="#4c5673"/>
+  <rect x="0.004" y="0.108" width="0.130" height="0.322" rx="0.062" fill="#4c5673"/>
+  <ellipse cx="-0.070" cy="0.056" rx="0.078" ry="0.030" fill="#b2bdcc"/>
+  <ellipse cx="0.070" cy="0.056" rx="0.078" ry="0.030" fill="#b2bdcc"/>
+  <ellipse cx="-0.070" cy="0.078" rx="0.075" ry="0.043" fill="#eff3f8" stroke="#dae2ec" stroke-width="0.006"/>
+  <ellipse cx="0.070" cy="0.078" rx="0.075" ry="0.043" fill="#eff3f8" stroke="#dae2ec" stroke-width="0.006"/>
+  <!-- 帽子后片（领口后面鼓起来的一块） -->
+  <ellipse cx="0" cy="0.676" rx="0.108" ry="0.038" fill="#22a295"/>
+  <!-- 卫衣身 -->
+  <path d="M -0.098 0.392 C -0.114 0.440 -0.120 0.520 -0.118 0.578
+           C -0.116 0.624 -0.110 0.652 -0.094 0.664 C -0.070 0.679 -0.040 0.685 0 0.685
+           C 0.040 0.685 0.070 0.679 0.094 0.664 C 0.110 0.652 0.116 0.624 0.118 0.578
+           C 0.120 0.520 0.114 0.440 0.098 0.392 Z" fill="#2ec4b4"/>
+  <path d="M -0.090 0.404 C -0.070 0.418 0.070 0.418 0.090 0.404" fill="none" stroke="#25b3a5" stroke-width="0.008"/>
+  <!-- 抽绳 -->
+  <path d="M -0.022 0.648 L -0.024 0.596 M 0.022 0.648 L 0.024 0.596" stroke="#ffffff" stroke-width="0.007" stroke-linecap="round"/>
+  <circle cx="-0.024" cy="0.590" r="0.009" fill="#ffffff"/><circle cx="0.024" cy="0.590" r="0.009" fill="#ffffff"/>
+  <!-- 领口 -->
+  <path d="M -0.062 0.672 C -0.040 0.696 0.040 0.696 0.062 0.672" fill="none" stroke="#22a295" stroke-width="0.020" stroke-linecap="round"/>
+  <!-- 脖子 -->
+  <rect x="-0.038" y="0.660" width="0.076" height="0.052" rx="0.024" fill="#efc0a0"/>
+  <g class="av2-head" transform="rotate(0 0 0.86)">
+    <!-- 头 + 耳 -->
+    <circle cx="0" cy="0.900" r="0.222" fill="#fad8bd"/>
+    <circle cx="-0.216" cy="0.884" r="0.032" fill="#fad8bd"/><circle cx="0.216" cy="0.884" r="0.032" fill="#fad8bd"/>
+    <!-- 头发 -->
+    <path d="M -0.229 0.904 A 0.229 0.229 0 0 0 0.229 0.904
+             C 0.204 0.952 0.136 0.940 0.062 0.958 C 0.022 0.984 -0.022 0.984 -0.062 0.958
+             C -0.136 0.940 -0.204 0.952 -0.229 0.904 Z" fill="#3a3244"/>
+    <path d="M 0.020 1.112 C 0.032 1.148 0.062 1.158 0.082 1.140" fill="none" stroke="#3a3244" stroke-width="0.014" stroke-linecap="round"/>
+    <!-- 眼睛 -->
+    <ellipse class="av2-eye" cx="-0.079" cy="0.899" rx="0.040" ry="0.050" fill="#23262e"/>
+    <ellipse class="av2-eye" cx="0.079" cy="0.899" rx="0.040" ry="0.050" fill="#23262e"/>
+    <circle cx="-0.092" cy="0.917" r="0.015" fill="#ffffff"/>
+    <circle cx="0.093" cy="0.914" r="0.014" fill="#ffffff"/>
+    <circle cx="-0.066" cy="0.881" r="0.008" fill="#ffffff"/><circle cx="0.066" cy="0.879" r="0.007" fill="#ffffff"/>
+    <!-- 腮红 + 嘴 -->
+    <ellipse cx="-0.140" cy="0.856" rx="0.030" ry="0.016" fill="#ff93a0" opacity=".50"/>
+    <ellipse cx="0.140" cy="0.856" rx="0.030" ry="0.016" fill="#ff93a0" opacity=".50"/>
+    <path d="M -0.022 0.843 Q 0 0.824 0.022 0.843" fill="none" stroke="#b04b56" stroke-width="0.008" stroke-linecap="round"/>
+  </g>`;
+}
+
+function buildAvatar2d(){
+  return `<svg class="av2" viewBox="0 0 428 480" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="av2bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f5fbfa"/><stop offset="1" stop-color="#e6f1ef"/></linearGradient></defs>
+    <rect x="0" y="0" width="428" height="480" fill="url(#av2bg)"/>
+    <g class="av2-root">
+      <g transform="translate(${AV2S.cx} ${AV2S.cy}) scale(${AV2S.S} ${-AV2S.S})">${av2BodyArt()}</g>
+      <g id="av2Arms"></g>
+    </g>
+  </svg>`;
+}
+
+function av2ArmNode(){
+  const NS="http://www.w3.org/2000/svg";
+  const g=document.createElementNS(NS,"g");
+  /* 整条手臂先画成一根皮肤的折线（肩→肘→腕），再用袖子那条折线盖住上臂，
+     这样肘部是一个圆头袖口，不会出现"色块切出个尖角"的接缝 */
+  g.innerHTML=`
+    <path class="a-fo" fill="none" stroke="#fad8bd" stroke-width="${(0.062*AV2S.S).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle class="a-sh" r="${(0.044*AV2S.S).toFixed(1)}" fill="#2ec4b4"/>
+    <path class="a-up" fill="none" stroke="#2ec4b4" stroke-width="${(0.070*AV2S.S).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle class="a-wr" r="${(0.030*AV2S.S).toFixed(1)}" fill="#fad8bd"/>
+    <g class="a-hand">${["open","fist","thumbs","point","pinch","cup"]
+      .map(k=>`<g data-k="${k}" style="display:none">${av2HandArt(k)}</g>`).join("")}</g>`;
+  return g;
+}
+
+/* 2D 专用微调：有些词两只手在 3D 里靠 z 前后错开，压成平面会叠成一团，这里给一点平面偏移 */
+const AV2_TWEAK = {
+  1:{ R:[0.000,-0.055] },          /* 谢谢：腕点下移，拇指尖才落在下巴 */
+  2:{ L:[0.000,-0.075] },          /* 医院：竖掌压低，两手才是"十"字不是一团 */
+  7:{ R:[0.000,-0.085] },          /* 我：腕点下移，指尖落在胸口 */
+  11:{ R:[0.010,0.032], L:[-0.010,-0.032] }
+};
+
+/* 同一张姿态表 → 平面：两骨 IK 求肘，f 投影求手指朝向 */
+function av2Apply(i,t){
+  const p=SIGN_POSE[i]||SIGN_POSE[0];
+  const tw=AV2_TWEAK[i]||{};
+  const zs=[];
+  [["R",-1],["L",1]].forEach(([s,sg])=>{
+    const raw = s==="R" ? p : ((p.L&&p.L.t)?p.L:REST_ARM.L);
+    const a = (raw&&raw.t)?raw:REST_ARM[s];
+    if(!a||!a.t) return;
+    const d2=tw[s]||[0,0];
+    const S=[sg*AV2S.shX, AV2S.shY];
+    let dx=a.t[0]+d2[0]-S[0], dy=a.t[1]+d2[1]-S[1], d=Math.hypot(dx,dy)||1e-6;
+    const l1=AV2S.up, l2=AV2S.fo, lim=l1+l2-0.008;
+    if(d>lim){ dx*=lim/d; dy*=lim/d; d=lim; }
+    d=Math.max(d, Math.abs(l1-l2)+0.008);
+    const ux=dx/Math.hypot(dx,dy), uy=dy/Math.hypot(dx,dy), dd=d;
+    const cosA=Math.max(-1,Math.min(1,(l1*l1+dd*dd-l2*l2)/(2*l1*dd)));
+    const A=Math.acos(cosA);
+    const rot=(x,y,ang)=>[x*Math.cos(ang)-y*Math.sin(ang), x*Math.sin(ang)+y*Math.cos(ang)];
+    const c1=rot(ux,uy,A), c2=rot(ux,uy,-A);
+    let pl=[a.p?a.p[0]:sg*-0.7, a.p?a.p[1]:-0.7];
+    const n=Math.hypot(pl[0],pl[1])||1;
+    /* 肘部再往外侧带一点：手贴身体时（捶胸、指胸口）肘不会缩到肚子前面，正面看更自然 */
+    pl=[(pl[0]/n)+sg*0.62, (pl[1]/n)];
+    const n2=Math.hypot(pl[0],pl[1])||1; pl=[pl[0]/n2,pl[1]/n2];
+    const dirE=(c1[0]*pl[0]+c1[1]*pl[1]) >= (c2[0]*pl[0]+c2[1]*pl[1]) ? c1 : c2;
+    const E=[S[0]+dirE[0]*l1, S[1]+dirE[1]*l1];
+    const T=[S[0]+ux*dd, S[1]+uy*dd];
+    /* 手指方向取 f 的平面投影；f 几乎正对镜头时退化成前臂方向 */
+    let fx=(a.f?a.f[0]:0), fy=(a.f?a.f[1]:1);
+    let fl=Math.hypot(fx,fy);
+    if(fl<0.30){ fx=T[0]-E[0]; fy=T[1]-E[1]; fl=Math.hypot(fx,fy)||1; }
+    let deg=Math.atan2(fx,fy)*180/Math.PI;
+    if(p.osc && p.osc.side===s){
+      const w=Math.sin(Math.PI*2*p.osc.freq*t);
+      if(p.osc.type==="wave") deg+=p.osc.amp*46*w;
+      else if(p.osc.type==="rub") deg+=7*w;
+      else if(p.osc.type==="shake") deg+=3*w;
+    }
+    const R=AV2[s]; if(!R) return;
+    const sx1=A2X(S[0]).toFixed(2), sy1=A2Y(S[1]).toFixed(2);
+    const ex=A2X(E[0]).toFixed(2), ey=A2Y(E[1]).toFixed(2);
+    const tx=A2X(T[0]).toFixed(2), ty=A2Y(T[1]).toFixed(2);
+    R.up.setAttribute("d",`M ${sx1} ${sy1} L ${(A2X(S[0]+(E[0]-S[0])*0.74)).toFixed(2)} ${(A2Y(S[1]+(E[1]-S[1])*0.74)).toFixed(2)}`);
+    R.fo.setAttribute("d",`M ${sx1} ${sy1} L ${ex} ${ey} L ${tx} ${ty}`);
+    R.wr.setAttribute("cx",tx); R.wr.setAttribute("cy",ty);
+    R.sh.setAttribute("cx",sx1); R.sh.setAttribute("cy",sy1);
+    R.hand.setAttribute("transform",`translate(${A2X(T[0]).toFixed(2)} ${A2Y(T[1]).toFixed(2)}) rotate(${deg.toFixed(2)}) scale(${AV2S.hk}) translate(-22 -60)`);
+    const kind=(a.hand||p.hand||"open");
+    R.hand.querySelectorAll("[data-k]").forEach(nd=>{ nd.style.display = nd.dataset.k===kind ? "" : "none"; });
+    zs.push([a.t[2]||0.2, s]);
+  });
+  if(zs.length===2 && AV2.arms){
+    const near = zs[0][0]>=zs[1][0] ? zs[0][1] : zs[1][1];
+    const last = AV2.arms.lastElementChild;
+    if(last && last.dataset.side!==near && AV2[near]) AV2.arms.appendChild(AV2[near].g);
+  }
+  if(AV2.head){
+    let hd=0;
+    if(p.osc && p.osc.type==="shake") hd=p.osc.amp*18*Math.sin(Math.PI*2*p.osc.freq*t);
+    AV2.head.setAttribute("transform",`rotate(${hd.toFixed(2)} 0 0.86)`);
+  }
+}
+
+function loop2d(){
+  AV2.raf=requestAnimationFrame(loop2d);
+  const now=performance.now()/1000, t=now-(AV2.t0||0);
+  if(!AV2.freeze) av2Apply(AV2.signIdx||0,t);
+  const ph=now%3.6, k=ph<0.14 ? Math.sin(ph/0.14*Math.PI) : 0;
+  AV2.eyes.forEach(e=>e.setAttribute("ry",(0.050*(1-0.92*k)).toFixed(4)));
+  if(AV2.root) AV2.root.setAttribute("transform",`translate(0 ${(Math.sin(now*1.6)*1.8).toFixed(2)})`);
+}
+
+function initAvatar2d(){
+  const host=$("#stage3d"); if(!host) return;
+  host.querySelectorAll("svg.av2").forEach(n=>n.remove());
+  const box=document.createElement("div"); box.innerHTML=buildAvatar2d();
+  const svg=box.firstElementChild;
+  host.appendChild(svg);
+  AV2.svg=svg;
+  AV2.root=svg.querySelector(".av2-root");
+  AV2.head=svg.querySelector(".av2-head");
+  AV2.eyes=[...svg.querySelectorAll(".av2-eye")];
+  AV2.arms=svg.querySelector("#av2Arms");
+  ["R","L"].forEach(s=>{
+    const g=av2ArmNode(); g.dataset.side=s; AV2.arms.appendChild(g);
+    AV2[s]={ g, up:g.querySelector(".a-up"), fo:g.querySelector(".a-fo"),
+             wr:g.querySelector(".a-wr"), sh:g.querySelector(".a-sh"), hand:g.querySelector(".a-hand") };
+  });
+  const mp=/[?&]pose=(\d+)/.exec(location.search);
+  if(mp){ AV2.freeze=true; AV2.signIdx=Math.min(SIGN_POSE.length-1,Number(mp[1])); }
+  AV2.ready=true; AV2.t0=performance.now()/1000;
+  av2Apply((state.signActive==null?AV2.signIdx:state.signActive)||0,0);
+  if(AV2.raf) cancelAnimationFrame(AV2.raf);
+  loop2d();
+}
+
+function stopAvatar2d(){
+  if(AV2.raf) cancelAnimationFrame(AV2.raf);
+  AV2.raf=0; AV2.ready=false;
+  AV2.R=null; AV2.L=null; AV2.arms=null; AV2.head=null; AV2.eyes=[]; AV2.root=null;
+  const host=$("#stage3d"); if(host) host.querySelectorAll("svg.av2").forEach(n=>n.remove());
+  AV2.svg=null;
+}
+
+/* 通道切换：2D 卡通（默认）/ 3D 骨骼 */
+function initStage(){
+  const host=$("#stage3d"); if(!host) return;
+  const q=/[?&]avatar=(2d|3d)/.exec(location.search);
+  if(q) state.avatarMode=q[1];
+  if(!state.avatarMode) state.avatarMode="2d";
+  const mode=state.avatarMode;
+  if(/[?&]only=stage/.test(location.search)) host.classList.add("stage-full");
+  const sw=$("#stageSwitch");
+  if(sw) sw.querySelectorAll("button").forEach(b=>{
+    b.classList.toggle("on", b.dataset.m===mode);
+    b.onclick=()=>{ if(b.dataset.m===state.avatarMode) return; state.avatarMode=b.dataset.m; stopStage(); initStage(); };
+  });
+  const tag=$("#stageTag"), note=$("#stageNote");
+  if(tag) tag.textContent = mode==="3d" ? "3D 卡通形象「小语」（拖拽可旋转查看）" : "2D 卡通形象「小语」";
+  if(note) note.textContent = mode==="3d"
+    ? "三维形象按示意图摆骨骼姿态，细节手型以右侧示意图为准"
+    : "2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准";
+  if(mode==="3d") initStage3d(); else initAvatar2d();
+}
+function stopStage(){ stopAvatar2d(); stopStage3d(); }
+
 function initStage3d(){
   const host=$("#stage3d"); if(!host) return;
   if(!window.THREE){ stageFallback(host,"三维引擎未加载，已回退到平面手势示意图。"); return; }
@@ -1308,10 +1571,12 @@ function initStage3d(){
   }catch(e){ stageFallback(host,"当前浏览器不支持 WebGL，已回退到平面手势示意图。"); }
 }
 function playSignClip(i){
-  if(!stage.ready) return;
   const s=SIGNS[i]; if(!s) return;
+  const now=performance.now()/1000;
+  if(AV2.ready){ AV2.signIdx=i; AV2.t0=now; }
+  if(!stage.ready) return;
   stage.signIdx=i;
-  stage.signT0=performance.now()/1000;
+  stage.signT0=now;
   applyPose(i,0);
 }
 function loop3d(){
@@ -1337,8 +1602,10 @@ function resize3d(){
 }
 function stopStage3d(){
   if(stage.raf) cancelAnimationFrame(stage.raf);
-  stage.raf=0; stage.ready=false; stage.model=null; stage.bones=[]; stage.map={};
+  stage.raf=0; stage.ready=false; stage.model=null; stage.bones=[]; stage.map={}; stage.hand=null;
   if(stage.renderer){ stage.renderer.dispose(); stage.renderer=null; }
+  /* 切回 2D 时把 3D 的 canvas 一并清掉，否则会有一块不可见的画布压在 2D 图上面 */
+  const host=$("#stage3d"); if(host) host.querySelectorAll("canvas").forEach(n=>n.remove());
 }
 
 function renderSign(){
@@ -1352,9 +1619,12 @@ function renderSign(){
         ③ 摄像头只是取景备选：点开后拍摄 / 上传图片，再点对应词确认；打不开直接走词卡，不影响演示。
       </div>
       <div class="stage3d" id="stage3d">
-        <span class="stage-tag">3D 卡通形象「小语」（拖拽可旋转查看）</span>
-        <span class="stage-act" id="stageAct">模型示意动作：挥手</span>
-        <span class="stage-note">三维形象按示意图摆姿势（五指齐全），细节手型以右侧示意图为准</span>
+        <span class="stage-tag" id="stageTag">2D 卡通形象「小语」</span>
+        <span class="stage-act" id="stageAct">示意动作：挥手</span>
+        <div class="stage-switch" id="stageSwitch">
+          <button data-m="2d">2D 卡通</button><button data-m="3d">3D 骨骼</button>
+        </div>
+        <span class="stage-note" id="stageNote">2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准</span>
       </div>
       <div class="sign-layout">
         <div class="cam-box">
@@ -1384,8 +1654,8 @@ function renderSign(){
     </div>`;
 
   drawSignGrid();
-  initStage3d();
-  const saInit = $("#stageAct"); if(saInit) saInit.textContent = `模型示意动作：${SIGNS[state.signActive||0].modelAct}`;
+  initStage();
+  const saInit = $("#stageAct"); if(saInit) saInit.textContent = `示意动作：${SIGNS[state.signActive||0].modelAct}`;
   $("#demoToggle").onclick = toggleAutoDemo;
   $("#demoStop").onclick = stopAutoDemo;
   $("#camStart").onclick = startCam;
@@ -1421,7 +1691,7 @@ function pickSign(i){
   drawSignGrid();
   playSignClip(i);
   const st = $("#demoStatus"); if(st) st.textContent = `第 ${i+1} / ${SIGNS.length} 个`;
-  const sa = $("#stageAct"); if(sa) sa.textContent = `模型示意动作：${s.modelAct}`;
+  const sa = $("#stageAct"); if(sa) sa.textContent = `示意动作：${s.modelAct}`;
   $("#signResult").innerHTML = `
     <div class="result">
       <div class="lang-label">选中 / 演示结果</div>
@@ -1430,18 +1700,18 @@ function pickSign(i){
         <div><div class="big" style="color:var(--teal)">${s.word}</div>
         <div class="gesture"><b>多语言：</b>EN ${s.en} ｜ JA ${s.ja} ｜ RU ${s.ru}</div>
         <div class="gesture"><b>手位：</b>${s.pos}</div>
-        <div class="gesture"><b>3D 模型示意动作：</b>${s.modelAct}（示意，非标准手型）</div>
+        <div class="gesture"><b>卡通形象示意动作：</b>${s.modelAct}（示意，非标准手型）</div>
         <div class="gesture">${s.desc}</div>
         <div class="gesture" style="margin-top:6px"><b>演示话术：</b>${s.line}</div></div>
       </div>
       <div class="sign-detail">
         <div class="sd-block"><b>动作分解（标准手语）</b><ol>${s.steps.map((st,i)=>`<li>${st}</li>`).join("")}</ol></div>
-        <div class="sd-block"><b>3D 模型示意动作</b><p>${s.modelAct}。三维模型按示意图直接摆骨骼姿态（手臂位置、手腕朝向、手指屈伸），受占位模型比例与手指数量限制，仍是近似示意，<b>不等于</b>上面的标准手型；标准手型请看「动作分解」与右侧示意图。</p></div>
+        <div class="sd-block"><b>卡通形象示意动作</b><p>${s.modelAct}。形象按示意图直接摆姿态（手臂位置、手腕朝向、手指屈伸），用的是同一张姿态表的两套渲染：2D 平面卡通负责好看，3D 骨骼负责证明底层是真实骨骼系统。受卡通比例与手型简化限制，仍是近似示意，<b>不等于</b>上面的标准手型；标准手型请看「动作分解」与右侧示意图。</p></div>
         <div class="sd-block"><b>使用场景</b><p>${s.scene}</p></div>
         <div class="sd-block"><b>要点提示</b><p>${s.tips}</p></div>
         <div class="sd-block"><b>手位对照</b><p>手放在${s.pos}，对照图中浅色头部 / 身体引导线确认位置。</p></div>
       </div>
-      <div class="note">口径说明：本模块把「手语词的真实动作分解」（文字 + 示意图）与「3D 模型的示意动画」分开呈现——前者是真手语，后者只证明视觉通道能跑通。正式版本将由摄像头提取手部关键点，接入轻量分类模型做 7 词闭集识别。</div>
+      <div class="note">口径说明：本模块把「手语词的真实动作分解」（文字 + 示意图）与「卡通形象的示意动画」分开呈现——前者是真手语，后者只证明视觉通道能跑通。正式版本将由摄像头提取手部关键点，接入轻量分类模型做 7 词闭集识别。</div>
     </div>`;
 }
 
