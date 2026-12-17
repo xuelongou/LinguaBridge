@@ -1008,12 +1008,12 @@ function buildAvatar(){
     const hip=jt(hips, sg*0.060, -0.052, 0);
     const thigh=limbM(0.061,0.052,0.252,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
     const knee=jt(hip,0,-0.250,0);
-    knee.add(ballM(0.0505,pants,1.0,1.0,1.0,22));
-    const shin=limbM(0.051,0.035,0.250,pants); shin.rotation.x=Math.PI; knee.add(shin);
-    const ankle=jt(knee,0,-0.250,0.004);
-    const boot=ballM(0.056,shoe,1.06,0.68,1.55,26); boot.position.set(0,-0.024,0.030); ankle.add(boot);
-    const toe=ballM(0.048,shoe,1.04,0.64,1.30,24); toe.position.set(0,-0.028,0.062); ankle.add(toe);
-    const pad=ballM(0.054,sole,1.06,0.30,1.56,24); pad.position.set(0,-0.054,0.032); ankle.add(pad);
+    const shin=limbM(0.0515,0.035,0.250,pants); shin.rotation.x=Math.PI; knee.add(shin);
+    const ankle=jt(knee,0,-0.252,0.004);
+    const boot=ballM(0.058,shoe,1.02,0.72,1.80,26); boot.position.set(0,-0.030,0.044); ankle.add(boot);
+    const toeCap=ballM(0.050,shoe,0.98,0.62,1.15,24); toeCap.position.set(0,-0.042,0.098); ankle.add(toeCap);
+    const pad=ballM(0.058,sole,1.02,0.26,1.82,26); pad.position.set(0,-0.064,0.046); ankle.add(pad);
+    const tongue=ballM(0.026,sole,0.85,0.70,0.45,14); tongue.position.set(0,-0.006,0.086); ankle.add(tongue);
   });
 
   /* ---- 躯干：卫衣做成肩宽腰窄下摆微张的剖面，加下摆收边、口袋、抽绳、帽子 ---- */
@@ -1030,8 +1030,9 @@ function buildAvatar(){
   const hoodCollar=new THREE.Mesh(new THREE.TorusGeometry(0.064,0.024,14,30,Math.PI*1.30), hoodD);
   hoodCollar.position.set(0,0.280,-0.020); hoodCollar.rotation.set(Math.PI/2,0,Math.PI*0.88);
   hoodCollar.castShadow=true; torso.add(hoodCollar);
-  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.050,0.010,12,26), hoodD);
-  collar.position.y=0.302; collar.rotation.x=Math.PI/2; torso.add(collar);
+  /* 领口一圈深色包边，压住脖子与衣身的接缝 */
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.052,0.011,12,26), hoodD);
+  collar.position.y=0.298; collar.rotation.x=Math.PI/2; collar.castShadow=true; torso.add(collar);
 
   /* ---- 脖子 + 头（chibi 大头，脸有下巴弧度） ---- */
   const neck=jt(torso,0,0.292,0);
@@ -1081,7 +1082,7 @@ function buildAvatar(){
     const fore=jt(upper,0,BODY.upper,0);
     fore.add(limbM(0.038,0.030,BODY.fore+0.006,skin,24));
     const palm=jt(fore,0,BODY.fore,0);
-    const palmMesh=ballM(0.038,skin,1.22,0.98,0.42,28); palmMesh.position.y=0.026; palm.add(palmMesh);
+    const palmMesh=ballM(0.039,skin,1.22,0.98,0.44,28); palmMesh.position.y=0.028; palm.add(palmMesh);
     const thenar=ballM(0.021,skin,1,1.30,0.80,18); thenar.position.set(sg*0.022,0.010,0.004); thenar.rotation.z=sg*-0.50; palm.add(thenar);
 
     const xs=[-0.0222,-0.0075,0.0075,0.0220];
@@ -1214,7 +1215,7 @@ function initStage3d(){
     stage.scene=new THREE.Scene();
     stage.scene.background=new THREE.Color(0xeef4f3);
     stage.camera=new THREE.PerspectiveCamera(40,w/h,.1,100);
-    stage.camera.position.set(0,0.88,2.12);
+    stage.camera.position.set(0,0.86,1.98);
     stage.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
     stage.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     stage.renderer.setSize(w,h);
