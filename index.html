@@ -122,6 +122,7 @@
   .demo-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
   /* 3D 演示舞台 */
   .stage3d{position:relative;height:clamp(300px,44vh,400px);border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#eef4f3,#f7faf9);overflow:hidden;margin-bottom:16px}
+  .stage3d.stage-full{position:fixed;left:0;top:0;width:100vw;height:100vh;border-radius:0;margin:0;z-index:9999}
   .stage3d canvas{display:block;position:absolute;left:0;top:0;width:auto;height:auto;max-height:none;max-width:none;background:transparent;border-radius:0;object-fit:fill}
   .stage-tag{position:absolute;left:14px;top:12px;font-size:12px;color:var(--sub);background:rgba(255,255,255,.82);padding:4px 10px;border-radius:8px;z-index:2}
 .stage-act{position:absolute;right:14px;top:12px;font-size:12px;color:var(--teal);background:rgba(255,255,255,.9);border:1px solid rgba(13,110,102,.25);padding:4px 10px;border-radius:8px;z-index:2}
@@ -141,12 +142,10 @@
   </nav>
 </header>
 <main id="app"></main>
-<footer>本演示为课程项目 MVP：手语为 7 个固定示意词（动作示意图演示）；长句翻译在联网时调用在线翻译接口，断网回落离线词库；不代表通用实时翻译系统。</footer>
+<footer>本演示为课程项目 MVP：手语为 14 个固定示意词（动作示意图 + 三维卡通形象演示）；长句翻译在联网时调用在线翻译接口，断网回落离线词库；不代表通用实时翻译系统。</footer>
 
 <script src="assets/three.min.js"></script>
-<script src="assets/GLTFLoader.js"></script>
 <script src="assets/OrbitControls.js"></script>
-<script src="assets/robot-data.js"></script>
 <script>
 /* ================= 离线演示词库 ================= */
 const PHRASES = [
@@ -183,7 +182,7 @@ const LANGS = [
   {code:"ru", label:"俄语", tts:"ru-RU"}
 ];
 
-/* 手语 7 个固定示意词 + 内置动作示意图（SVG，含身体位置引导线） */
+/* 手语 14 个固定示意词 + 内置动作示意图（SVG，含身体位置引导线） */
 const SKIN="#f0c19a", STROKE="#8a5a3b", GUIDE="#b9c8c4";
 function svgWrap(inner, anim){
   const g = anim ? `<g class="${anim}">${inner}</g>` : inner;
@@ -218,6 +217,16 @@ function fFlat(){return `
   <rect x="-7" y="16" width="14" height="14" rx="6" fill="${SKIN}" stroke="${STROKE}" stroke-width="3"/>
   <rect x="-12" y="-26" width="24" height="42" rx="9" fill="${SKIN}" stroke="${STROKE}" stroke-width="3"/>
   <path d="M-6 -18 V8 M0 -20 V10 M6 -18 V8" stroke="${STROKE}" stroke-width="2" stroke-linecap="round" opacity=".6"/>`;}
+function fPoint(){return `
+  <rect x="-8" y="15" width="16" height="16" rx="6" fill="${SKIN}" stroke="${STROKE}" stroke-width="3"/>
+  <rect x="-14" y="-12" width="28" height="28" rx="10" fill="${SKIN}" stroke="${STROKE}" stroke-width="3"/>
+  <rect x="-3.5" y="-36" width="7" height="26" rx="3.5" fill="${SKIN}" stroke="${STROKE}" stroke-width="3"/>
+  <path d="M-9 -2 H6 M-9 5 H6" stroke="${STROKE}" stroke-width="2.5" stroke-linecap="round"/>`;}
+function fCup(){return `
+  <rect x="-8" y="15" width="16" height="16" rx="6" fill="${SKIN}" stroke="${STROKE}" stroke-width="3"/>
+  <path d="M-15 -14 q0 30 14 30 q14 0 14 -30 Z" fill="${SKIN}" stroke="${STROKE}" stroke-width="3"/>
+  <path d="M-8 -9 q2 11 8 11 q6 0 8 -11" stroke="${STROKE}" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
+  <rect x="11" y="-6" width="13" height="7" rx="3.5" transform="rotate(22 11 0)" fill="${SKIN}" stroke="${STROKE}" stroke-width="3"/>`;}
 function gHead(x,y,r){return `<circle cx="${x}" cy="${y}" r="${r||15}" fill="#eef4f3" stroke="${GUIDE}" stroke-width="2" stroke-dasharray="3 3"/>`;}
 function gBody(){return `<path d="M26 112 Q60 80 94 112 L94 120 L26 120 Z" fill="#eef4f3" stroke="${GUIDE}" stroke-width="2" stroke-dasharray="3 3"/>`;}
 
@@ -285,7 +294,72 @@ const SIGNS = [
    svg:svgWrap(`${gHead(52,34,14)}
      <g transform="translate(78 52) rotate(10) scale(1)">${fOpenPalm()}</g>
      <path d="M22 52 H38 M88 52 H104" stroke="${STROKE}" stroke-dasharray="4 4" stroke-width="3" stroke-linecap="round"/>
-     <path d="M28 46 L20 52 L28 58 M98 46 L106 52 L98 58" stroke="${STROKE}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, "anim-wave")}
+     <path d="M28 46 L20 52 L28 58 M98 46 L106 52 L98 58" stroke="${STROKE}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, "anim-wave")},
+  {no:8, word:"我", anim:"anim-tap", pos:"自己胸口", line:"食指指尖指向自己胸口，表示“我”。",
+   scene:"自我介绍、说明自己的需求时使用。",
+   tips:"食指伸直、其余手指收拢，落点在自己的胸口，不要指偏到别人身上。",
+   steps:["右手食指伸出，其余手指自然收拢","手抬到胸前，食指尖朝向自己胸口","指尖轻点胸口一下，可配合点头"],
+   desc:"右手食指伸出，指尖指向自己的胸口，表示说话者本人。",
+   svg:svgWrap(`${gBody()}${gHead(60,34,15)}
+     <g transform="translate(74 60) rotate(-14) scale(.95)">${fPoint()}</g>
+     <path d="M58 58 L42 66" stroke="${STROKE}" stroke-dasharray="4 4" stroke-width="3" stroke-linecap="round"/>
+     <path d="M49 59 L40 66 L50 69" stroke="${STROKE}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, "anim-tap")},
+  {no:9, word:"你", anim:"anim-raise", pos:"胸前偏侧", line:"食指指尖指向对方，表示“你”。",
+   scene:"称呼对方、询问对方情况时使用。",
+   tips:"指尖与视线同时对着交流对象，动作要短、不要戳人。",
+   steps:["右手食指伸出，其余手指收拢","手抬到胸前偏侧高度","食指朝对方轻点一下"],
+   desc:"右手食指伸出，指尖朝向交流对象，表示“你”。",
+   svg:svgWrap(`${gBody()}${gHead(60,34,15)}
+     <g transform="translate(52 62) rotate(76) scale(.95)">${fPoint()}</g>
+     <path d="M64 58 L92 58" stroke="${STROKE}" stroke-dasharray="4 4" stroke-width="3" stroke-linecap="round"/>
+     <path d="M86 52 L94 58 L86 64" stroke="${STROKE}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, "anim-raise")},
+  {no:10, word:"吃饭", anim:"anim-raise", pos:"嘴边", line:"手做端碗状举到嘴边，表示“吃饭”。",
+   scene:"问“吃了吗”、约饭时使用。",
+   tips:"手要真的靠近嘴边，配合咀嚼表情更易读懂。",
+   steps:["五指微曲成碗状，掌心向上","手举到下巴前方、靠近嘴边","手向嘴边送一下，像进食一样"],
+   desc:"一手五指微曲成碗状，举到嘴边做进食动作，表示吃饭。",
+   svg:svgWrap(`${gHead(56,32,15)}
+     <g transform="translate(76 54) scale(.95)">${fCup()}</g>
+     <path d="M52 32 L68 46" stroke="${STROKE}" stroke-dasharray="4 4" stroke-width="3" stroke-linecap="round"/>
+     <path d="M54 42 L68 46 L66 33" stroke="${STROKE}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, "anim-raise")},
+  {no:11, word:"喝水", anim:"anim-raise", pos:"嘴边", line:"手做持杯状送到嘴边，头微仰表示“喝水”。",
+   scene:"询问是否需要饮水、照顾他人时使用。",
+   tips:"手腕略向上翻，像真的把杯子送到嘴边，头部可轻仰。",
+   steps:["五指微曲成持杯状，虎口朝上","手举到嘴边，杯口朝自己","手腕轻翻一下，头部微仰"],
+   desc:"一手做持杯状送到嘴边、头部微仰，表示喝水。",
+   svg:svgWrap(`${gHead(56,30,15)}
+     <g transform="translate(74 50) rotate(-24) scale(.95)">${fCup()}</g>
+     <path d="M50 26 L64 40" stroke="${STROKE}" stroke-dasharray="4 4" stroke-width="3" stroke-linecap="round"/>
+     <path d="M52 36 L64 40 L62 28" stroke="${STROKE}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+     <path d="M40 46 q4 -3 8 0" stroke="${GUIDE}" stroke-width="2.5" stroke-linecap="round"/>`, "anim-raise")},
+  {no:12, word:"爱", anim:"anim-pulse", pos:"胸前", line:"双手在胸前交叠轻抱，表示“爱、喜欢”。",
+   scene:"表达喜欢、关心、感谢某人时使用。",
+   tips:"双手交叠贴近胸口，动作轻缓，配微笑。",
+   steps:["双手五指并拢、掌心朝向自己","双手在胸前交叠，轻轻抱住胸口","保持一拍，配合微笑"],
+   desc:"双手在胸前交叠轻抱，像抱在怀里一样，表示爱、喜欢。",
+   svg:svgWrap(`${gBody()}${gHead(60,32,15)}
+     <g transform="translate(50 62) rotate(28) scale(.92)">${fOpenPalm()}</g>
+     <g transform="translate(72 64) rotate(-30) scale(.92)">${fOpenPalm()}</g>
+     <path d="M34 50 q-4 8 0 16 M88 50 q4 8 0 16" stroke="${STROKE}" stroke-dasharray="3 3" stroke-width="2.5" stroke-linecap="round"/>`, "anim-pulse")},
+  {no:13, word:"帮忙", anim:"anim-raise", pos:"胸前下方", line:"一手握拳、另一手掌托在下面向上抬，表示“帮忙”。",
+   scene:"求助、提出协助、请人搭把手时使用。",
+   tips:"下面的手掌是“托”的力量，向上抬一下再停住。",
+   steps:["右手握拳，拳心向下","左手掌心向上，托在右拳下方","双手一起向上抬一下，表示托举帮忙"],
+   desc:"一手握拳，另一手掌心向上托在其下并上抬，表示帮忙、扶助。",
+   svg:svgWrap(`${gBody()}${gHead(60,32,15)}
+     <g transform="translate(60 58)">${fFist()}</g>
+     <g transform="translate(60 84) scale(.95)">${fFlat()}</g>
+     <path d="M60 92 V104" stroke="${STROKE}" stroke-dasharray="4 4" stroke-width="3" stroke-linecap="round"/>
+     <path d="M54 98 L60 106 L66 98" stroke="${STROKE}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, "anim-raise")},
+  {no:14, word:"不知道", anim:"anim-wave", pos:"头侧", line:"手掌在头侧翻开、同时摇头，表示“不知道”。",
+   scene:"无法回答、表示不清楚时使用。",
+   tips:"手和头要同步：手掌翻开的同时摇头，缺一个都不够清楚。",
+   steps:["右手五指并拢，举到头侧","手掌向外翻开，像把答案摊开","同时轻轻摇头，表示不清楚"],
+   desc:"右手举到头侧、掌心向外翻开，同时轻轻摇头，表示不知道。",
+   svg:svgWrap(`${gHead(52,34,15)}
+     <g transform="translate(82 46) rotate(-16) scale(.92)">${fOpenPalm()}</g>
+     <path d="M66 22 q10 6 8 18" stroke="${STROKE}" stroke-dasharray="4 4" stroke-width="3" stroke-linecap="round"/>
+     <path d="M28 40 q-6 4 -4 10 M34 40 q-6 4 -4 10" stroke="${STROKE}" stroke-width="2.5" stroke-linecap="round"/>`, "anim-wave")}
 ];
 
 /* 手语词的多语言标签 + 三维骨骼姿态描述 + 互译桥接匹配词 */
@@ -296,7 +370,14 @@ const SIGN_META = [
   {en:"How much?", ja:"いくら？", ru:"Сколько?", modelAct:"胸前拇指食指捏合捻动，余指弯曲", match:["多少钱","这个多少钱","How much","how much"]},
   {en:"Good morning", ja:"おはよう", ru:"Доброе утро", modelAct:"右手掌贴额头前侧，向前上方移开", match:["早上好","Good morning","good morning"]},
   {en:"Sorry", ja:"ごめんなさい", ru:"Извините", modelAct:"右拳轻捶左胸，低头鞠躬", match:["对不起","Sorry","sorry"]},
-  {en:"Goodbye", ja:"さようなら", ru:"До свидания", modelAct:"右手抬至面部侧前方，掌心向前挥手", match:["再见","Goodbye","goodbye","さようなら","До свидания"]}
+  {en:"Goodbye", ja:"さようなら", ru:"До свидания", modelAct:"右手抬至面部侧前方，掌心向前挥手", match:["再见","Goodbye","goodbye","さようなら","До свидания"]},
+  {en:"Me / I", ja:"私", ru:"Я", modelAct:"右手食指指向自己胸口", match:["我","是我","我要","I","me","私","Я"]},
+  {en:"You", ja:"あなた", ru:"Ты", modelAct:"右手食指指向对方", match:["你","您","You","you","あなた","Ты"]},
+  {en:"Eat", ja:"食べる", ru:"Есть", modelAct:"手做端碗状送到嘴边", match:["吃饭","吃东西","吃","Eat","eat","食べる","Есть"]},
+  {en:"Drink water", ja:"水を飲む", ru:"Пить воду", modelAct:"手做持杯状送到嘴边，头微仰", match:["喝水","喝","Drink","drink","水を飲む"]},
+  {en:"Love", ja:"愛", ru:"Любовь", modelAct:"双手在胸前交叠轻抱", match:["爱","喜欢","Love","love","愛"]},
+  {en:"Help", ja:"手伝う", ru:"Помочь", modelAct:"一拳一掌上下相托上抬", match:["帮忙","帮","帮我","Help","help","手伝う"]},
+  {en:"I don't know", ja:"わかりません", ru:"Не знаю", modelAct:"手掌在头侧翻开并摇头", match:["不知道","不清楚","I don't know","Не знаю"]}
 ];
 SIGNS.forEach((s,i)=>Object.assign(s, SIGN_META[i]));
 
@@ -436,12 +517,12 @@ function renderHome(){
       <div class="mod"><div class="tag">核心模块 1</div><h3>方言 · 多语言互译</h3>
         <p class="muted">普通话 ↔ 四川话 / 粤语，可切换英语 / 日语 / 俄语；支持自由输入长句，联网在线翻译（带缓存与重试）+ 离线词库兜底（四川话 40 词、粤语 22 句 + 48 词，人工整理），支持双向交换、语音朗读与一键离线模式。</p></div>
       <div class="mod"><div class="tag">核心模块 2</div><h3>手语窄场景演示</h3>
-        <p class="muted">7 个固定常用手语词，每个词配内置动作示意图与 3D 骨骼姿态（IK 定手位、掌心定朝向、指骨定手型，逐词校准）；摄像头取景 / 上传图片 / 词卡点选 / 键盘 1–7 兜底，反向点词查看动作分解。</p></div>
+        <p class="muted">14 个固定常用手语词，每个词配内置动作示意图 + 三维卡通形象演示（IK 定手位、掌心定朝向、五指指骨定手型，逐词校准）；摄像头取景 / 上传图片 / 词卡点选 / 键盘 1–9 兜底，反向点词查看动作分解。</p></div>
       <div class="mod"><div class="tag">质量保障 + 答辩材料</div><h3>自检页 · 演示脚本 · 边界口径</h3>
         <p class="muted">一键跑 20 条断言（词库、方言双向、离线兜底、输入转义、3D 骨骼与姿态表），现场给出通过率；「答辩说明」页内置 3 分钟演示流程、边界口径、评测占位表与常见追问预案。</p></div>
     </div>
     <div class="warn" style="margin-top:20px">
-      <strong>演示边界（答辩必须说清）：</strong>① 手语仅为 7 个孤立示意词的动作演示，不做连续手语识别，不做手语语音生成；② 方言文字来自离线演示词库，多语言长句在联网时由在线翻译接口完成；③ 双向为“轮流说话—等待翻译—播放结果”的轮流模式，不是零延迟同声传译。
+      <strong>演示边界（答辩必须说清）：</strong>① 手语仅为 14 个孤立示意词的动作演示，不做连续手语识别，不做手语语音生成；② 方言文字来自离线演示词库，多语言长句在联网时由在线翻译接口完成；③ 双向为“轮流说话—等待翻译—播放结果”的轮流模式，不是零延迟同声传译。
     </div>`;
 }
 
@@ -775,80 +856,193 @@ function stopAutoDemo(){ if(demo.timer){clearInterval(demo.timer); demo.timer=nu
 function toggleAutoDemo(){ demo.playing ? pauseAutoDemo() : resumeAutoDemo(); }
 function syncDemoBtn(){ const b=$("#demoToggle"); if(!b) return; b.textContent=demo.playing?"⏸ 暂停":"▶ 自动演示"; }
 
-/* ================= 3D 演示舞台（离线 three.js + 骨骼姿态对齐示意图） =================
- * 说明：模型为 RobotExpressive 占位机器人。本模块不再播放内置卡通动画片段，
- * 而是按 7 个手语词的平面示意图直接摆骨骼姿态（手臂 / 手腕 / 手指 / 头部 / 躯干）。
- * 姿态表中的角度为首版约定值，需在真实浏览器对照示意图微调；标准手型仍以页面 SVG 示意图为准。
+/* ================= 3D 演示舞台（离线 three.js + 程序化卡通形象） =================
+ * 说明：模型是用 three.js 现场搭出来的卡通小人「小语」（大头、圆润四肢、五个手指含小指），
+ * 不依赖任何外部模型文件。本模块按 14 个手语词的平面示意图摆骨骼姿态：
+ * 手臂两骨 IK 定手位 → 掌心法线定手腕朝向 → 四指各 3 段 + 拇指 2 段定手型。
+ * 标准手型仍以页面 SVG 示意图为准，3D 是可交互的近似示意。
  */
 const stage = { renderer:null, scene:null, camera:null, controls:null, clock:null, raf:0, ready:false, bones:[], map:{}, L:{}, model:null, baseY:0, signIdx:0, signT0:0 };
 
-// GLB 骨骼节点名（已去掉点号：GLTFLoader 会清洗节点名，UpperArm.R → UpperArmR）
-const BONE_GROUP = {
-  upperR:["UpperArmR"], foreR:["LowerArmR"],
-  upperL:["UpperArmL"], foreL:["LowerArmL"],
-  palmR:["Palm1R","Palm2R","Palm3R"], palmL:["Palm1L","Palm2L","Palm3L"],
-  idxR:["IndexR","Index2R"], midR:["Middle1R","Middle2R"], ringR:["Ring1R","Ring2R"], thumbR:["ThumbR","Thumb2R"],
-  idxL:["IndexL","Index2L"], midL:["Middle1L","Middle2L"], ringL:["Ring1L","Ring2L"], thumbL:["ThumbL","Thumb2L"],
-  head:["Head_1"], neck:["Neck"], torso:["Torso_1"]
+/* 卡通形象配色：大头圆手圆脚，五个手指齐全（含小指），比机器人更容易看懂手型 */
+const AVATAR_COLOR = {
+  skin:0xffd8bb, skinDark:0xf3c6a3, hair:0x35323c, hoodie:0x2aa79b, hoodieDark:0x228f85,
+  pants:0x3b4661, shoe:0xf2f5f7, eye:0x2b3038, blush:0xff9ea6, mouth:0xbe5560, white:0xffffff, sleeve:0x2aa79b
+};
+/* 骨骼尺寸（角色身高约 1.4，单位与 three.js 世界坐标一致） */
+const BODY = {
+  hipY:0.66, torsoY:0.06, shoulderX:0.152, shoulderY:0.255,
+  upper:0.255, fore:0.245, palmLen:0.085, palmW:0.088,
+  finger:[[0.034,0.030,0.026],[0.036,0.032,0.028],[0.034,0.030,0.026],[0.030,0.026,0.023]],
+  fingerR:[0.0092,0.0089,0.0084,0.0077], thumb:[0.030,0.024]
 };
 
-/* 手型：curl 各关节弧度（正=向掌心弯），thumbOut 拇指外展 */
+/* 手型：四指（食/中/无名/小指）各 3 段的屈曲弧度 + 拇指 2 段 + 外展角度
+ * 正值 = 向掌心弯；spread 越大拇指越张开 */
 const SIGN_HAND = {
-  open:  { idx:[0.05,0.05], mid:[0.05,0.05], ring:[0.05,0.05], thumbCurl:-0.05, thumbOut:-0.10 },
-  fist:  { idx:[1.15,1.25], mid:[1.15,1.25], ring:[1.15,1.25], thumbCurl:0.55,  thumbOut:0.20 },
-  pinch: { idx:[0.75,0.85], mid:[0.30,0.25], ring:[0.25,0.20], thumbCurl:0.85,  thumbOut:-0.30 },
-  thumbs:{ idx:[1.15,1.25], mid:[1.15,1.25], ring:[1.15,1.25], thumbCurl:-0.20, thumbOut:-0.35 }
+  open:  { f:[[0.08,0.10,0.08],[0.08,0.10,0.08],[0.08,0.10,0.08],[0.08,0.10,0.08]], t:[0.10,0.10], spread:0.55 },
+  fist:  { f:[[2.15,2.25,1.70],[2.15,2.25,1.70],[2.15,2.25,1.70],[2.15,2.25,1.70]], t:[0.60,0.70], spread:0.18 },
+  pinch: { f:[[1.08,1.12,0.80],[0.45,0.50,0.34],[0.38,0.44,0.30],[0.34,0.40,0.28]], t:[1.05,0.98], spread:0.34 },
+  thumbs:{ f:[[1.92,2.02,1.48],[1.92,2.02,1.48],[1.92,2.02,1.48],[1.92,2.02,1.48]], t:[-0.10,-0.02], spread:0.80 },
+  point: { f:[[0.05,0.05,0.05],[1.90,2.00,1.45],[1.90,2.00,1.45],[1.90,2.00,1.45]], t:[0.58,0.55], spread:0.22 },
+  cup:   { f:[[0.60,0.66,0.50],[0.60,0.66,0.50],[0.60,0.66,0.50],[0.60,0.66,0.50]], t:[0.46,0.38], spread:0.52 }
+};
+
+/* 没有摆动作的那只手：自然下垂，避免僵在半空（单手词的对称支撑） */
+const REST_ARM = {
+  R:{ t:[-0.198,0.58,0.06], p:[-0.45,-0.10,0.90], f:[0.10,-1,0.14], n:[1,0,0.15], hand:"open" },
+  L:{ t:[ 0.198,0.58,0.06], p:[ 0.45,-0.10,0.90], f:[-0.10,-1,0.14], n:[-1,0,0.15], hand:"open" }
 };
 
 /* 每个词的姿态表（三层控制）：
- *  t：手腕目标点（世界坐标，角色右手侧为 -X，正前方为 +Z）
- *  p：肘部朝向提示（决定肘怎么弯，避免手臂翻转）
- *  f：手指指向 / n：掌心朝外的法线（世界坐标）→ 决定手腕和掌心朝向
- *  hand：手型 open|fist|pinch|thumbs
- *  osc：wave=手腕左右摆（挥手）  rub=拇指食指捻动（多少钱）
- *  数值为真机逐词校准结果；模型为占位机器人（无小指、无表情骨），细节手型以 SVG 示意图为准。
+ *  t：手腕目标点（世界坐标；角色右手侧是 -X，正前方是 +Z）
+ *  p：肘部朝向提示（决定肘怎么弯，避免手臂翻转穿模）
+ *  f：手指指向 / n：掌心朝外的法线 → 决定手腕与掌心朝向
+ *  hand：手型 open|fist|pinch|thumbs|point|cup
+ *  osc：wave 挥手 / rub 手指捻动 / shake 摇头 / nod 点头
+ *  head/body：头部俯仰、躯干前倾
+ *  ⚠ 所有手腕目标点都保持在躯干前方 z ≥ 0.16 处，避免手掌插进身体（上一版重叠就是这里出了问题）
  */
 const SIGN_POSE = [
-  { t:[-0.56,1.26,0.36], p:[-1.0,-0.08,0.22], f:[0,1,0.25], n:[0,0,1], hand:"open",
-    osc:{ side:"R", type:"wave", amp:0.30, freq:0.85 } },
-  { t:[-0.24,1.16,0.38], p:[-1.0,-0.30,0.15], f:[0.10,1,0.15], n:[-0.45,0,-0.90], hand:"thumbs",
-    head:[0.10,0,0], osc:null },
-  { t:[-0.04,1.10,0.36], p:[-1.0,-0.15,0.10], f:[1,0.05,0.10], n:[0,-1,0.10], hand:"open",
-    L:{ t:[0.04,1.06,0.36], p:[1.0,-0.15,0.10], f:[0,1,0.10], n:[0,0,1] }, osc:null },
-  { t:[-0.18,1.12,0.34], p:[-1.0,-0.25,0.10], f:[0.30,0.30,0.90], n:[-0.35,0.90,0.15], hand:"pinch",
+  { t:[-0.30,1.03,0.34], p:[-1,-0.25,0.15], f:[0,1,0.20], n:[0,0,1], hand:"open",
+    osc:{ side:"R", type:"wave", amp:0.26, freq:0.85 } },  { t:[-0.10,1.06,0.26], p:[-1,-0.30,0.20], f:[0.15,1,0.10], n:[0,0,-1], hand:"thumbs",
+    head:[0.08,0,0], osc:null },
+  { t:[-0.03,0.86,0.31], p:[-1,0,0.15], f:[1,0,0.10], n:[0,-1,0.10], hand:"open",
+    L:{ t:[0.03,0.80,0.23], p:[1,0,0.15], f:[0,1,0.10], n:[0,0,1] }, osc:null },
+  { t:[-0.14,0.90,0.28], p:[-1,-0.20,0.15], f:[0.25,0.30,0.90], n:[-0.30,0.90,0.20], hand:"pinch",
     osc:{ side:"R", type:"rub", amp:0.25, freq:2.0 } },
-  { t:[-0.24,1.42,0.20], p:[-1.0,0.30,0.02], f:[0,1,0.10], n:[0,0,1], hand:"open",
-    osc:{ side:"R", type:"wave", amp:0.10, freq:0.7 } },
-  { t:[0.08,1.06,0.30], p:[-0.70,-0.60,0.25], f:[-0.35,1,0.10], n:[0,0,-1], hand:"fist",
-    head:[0.24,0,0], body:[0.10,0,0], osc:null },
-  { t:[-0.42,1.48,0.30], p:[-1.0,0.10,0.10], f:[0,1,0.20], n:[0,0,1], hand:"open",
-    osc:{ side:"R", type:"wave", amp:0.38, freq:0.95 } }
+  { t:[-0.17,1.22,0.21], p:[-1,0.35,0.15], f:[0.15,0.95,0.10], n:[0,0,-1], hand:"open",
+    osc:{ side:"R", type:"wave", amp:0.10, freq:0.70 } },
+  { t:[0.03,0.88,0.26], p:[-0.70,-0.60,0.25], f:[-0.30,1,0.10], n:[0,0,-1], hand:"fist",
+    head:[0.22,0,0], body:[0.08,0,0], osc:null },
+  { t:[-0.30,1.16,0.22], p:[-1,0.10,0.10], f:[0,1,0.15], n:[0,0,1], hand:"open",
+    osc:{ side:"R", type:"wave", amp:0.38, freq:0.95 } },
+  { t:[-0.10,0.93,0.28], p:[-1,-0.20,0.20], f:[0.12,0.42,-0.90], n:[0,0,1], hand:"point", osc:null },
+  { t:[-0.12,1.00,0.32], p:[-1,0,0.10], f:[0.05,0.20,0.98], n:[0,1,0], hand:"point", osc:null },
+  { t:[-0.07,1.07,0.24], p:[-1,-0.10,0.10], f:[0.20,0.85,-0.30], n:[0,0.40,-0.90], hand:"cup", osc:null },
+  { t:[-0.07,1.09,0.25], p:[-1,0,0.10], f:[0.20,0.50,-0.80], n:[0,-0.30,0.90], hand:"cup",
+    head:[-0.08,0,0], osc:null },
+  { t:[0.05,0.92,0.30], p:[-0.70,-0.70,0.30], f:[1,0.25,0.20], n:[0,0,-1], hand:"open",
+    L:{ t:[-0.05,0.90,0.23], p:[0.70,-0.70,0.30], f:[-1,0.25,0.20], n:[0,0,-1] }, osc:null },
+  { t:[-0.06,0.84,0.26], p:[-1,-0.30,0.20], f:[0.30,1,0.10], n:[0,0,1], hand:"fist",
+    L:{ t:[0.04,0.78,0.30], p:[1,-0.40,0.20], f:[0,0.60,0.80], n:[0,0.60,0.80] }, osc:null },
+  { t:[-0.24,0.88,0.28], p:[-1,-0.30,0.20], f:[0,0.40,0.90], n:[0,1,0], hand:"open",
+    osc:{ side:"R", type:"shake", amp:0.16, freq:1.1 } }
 ];
 
 function stageFallback(host, msg){ if(host) host.innerHTML=`<div class="stage-fallback">${msg}</div>`; }
 
-function resolveBones(model){
-  stage.map={}; stage.bones=[];
-  Object.keys(BONE_GROUP).forEach(g=>{
-    BONE_GROUP[g].forEach((n,i)=>{
-      const b=model.getObjectByName(n);
-      if(b){
-        if(!b.userData.q0) b.userData.q0=b.quaternion.clone();
-        stage.map[g+i]=b; if(i===0) stage.map[g]=b; stage.bones.push(b);
-      }
-    });
-  });
-  stage.L={};
-  ["R","L"].forEach(s=>{
-    const up=stage.map["upper"+s], fo=stage.map["fore"+s], pa=model.getObjectByName("Palm2"+s);
-    if(up&&fo&&pa){
-      const a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3();
-      up.getWorldPosition(a); fo.getWorldPosition(b); pa.getWorldPosition(c);
-      stage.L[s]={ up:a.distanceTo(b), fo:b.distanceTo(c) };
-    }
-  });
-}
 const bG=(k)=>stage.map[k];
+
+/* ---------- 造型基础件：胶囊肢体 / 关节 / 球 ---------- */
+function capMesh(r,len,mat,seg){
+  const pts=[], cap=7, n=seg||16;
+  for(let i=0;i<=cap;i++){ const a=-Math.PI/2+(i/cap)*(Math.PI/2); pts.push(new THREE.Vector2(Math.max(0.0004,Math.cos(a)*r), r+Math.sin(a)*r)); }
+  for(let i=0;i<=cap;i++){ const a=(i/cap)*(Math.PI/2); pts.push(new THREE.Vector2(Math.max(0.0004,Math.cos(a)*r), Math.max(0,len-r)+Math.sin(a)*r)); }
+  const m=new THREE.Mesh(new THREE.LatheGeometry(pts,n), mat); m.castShadow=true; return m;
+}
+function jt(parent,x,y,z){ const g=new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g; }
+function ballM(r,mat,sx,sy,sz,seg){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,seg||20,(seg||20)*0.6|0), mat);
+  m.scale.set(sx||1,sy||1,sz||1); m.castShadow=true; return m;
+}
+/* 指节：用略微重叠的椭球体，关节处自然连成一根手指（不会出现断开的小球） */
+function fingerMesh(r,len,mat){
+  const sy=(len/(2*r))*1.18;
+  const m=ballM(r,mat,0.92,sy,0.90,14); m.position.y=len/2; return m;
+}
+
+/* ---------- 程序化卡通形象「小语」：大头、圆四肢、五个手指（含小指） ---------- */
+function buildAvatar(){
+  const C=AVATAR_COLOR;
+  const mat=c=>new THREE.MeshLambertMaterial({color:c});
+  const skin=mat(C.skin), hoodie=mat(C.hoodie), hoodieD=mat(C.hoodieDark), pants=mat(C.pants),
+        shoe=mat(C.shoe), hair=mat(C.hair), eyeM=mat(C.eye), white=mat(C.white),
+        blush=mat(C.blush), mouthM=mat(C.mouth);
+  const root=new THREE.Group();
+  const bones={}, hand={R:{f:[],t:[]}, L:{f:[],t:[]}};
+
+  /* 髋 + 双腿（胶囊沿 -Y 生长） */
+  const hips=jt(root,0,BODY.hipY,0);
+  const pelvis=ballM(0.124,pants,1.02,0.64,0.94); pelvis.position.y=-0.035; hips.add(pelvis);
+  [["R",-1],["L",1]].forEach(([s,sg])=>{
+    const hip=jt(hips, sg*0.060, -0.050, 0);
+    const thigh=capMesh(0.058,0.250,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
+    const knee=jt(hip,0,-0.250,0);
+    const shin=capMesh(0.050,0.252,pants); shin.rotation.x=Math.PI; knee.add(shin);
+    const ankle=jt(knee,0,-0.252,0.004);
+    const boot=ballM(0.064,shoe,1.06,0.62,1.70); boot.position.set(0,-0.028,0.032); ankle.add(boot);
+    const sole=ballM(0.062,shoe,1.02,0.30,1.62); sole.position.set(0,-0.060,0.030); ankle.add(sole);
+  });
+
+  /* 躯干（连帽衫） */
+  const torso=jt(hips,BODY.torsoY,0,0);
+  const chest=capMesh(0.136,0.30,hoodie); chest.position.y=0.002; torso.add(chest);
+  const hem=ballM(0.138,hoodieD,1.02,0.34,1.0); hem.position.y=0.020; torso.add(hem);
+
+  /* 脖子 + 头（大头 chibi） */
+  const neck=jt(torso,0,0.30,0);
+  const neckM=capMesh(0.040,0.055,skin); neck.add(neckM);
+  const head=jt(neck,0,0.048,0);
+  const skull=ballM(0.158,skin,1.0,0.99,0.97); skull.position.y=0.134; head.add(skull);
+  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.166,26,16,0,Math.PI*2,0,Math.PI*0.40), hair);
+  hairCap.position.y=0.134; hairCap.castShadow=true; head.add(hairCap);
+  const bang=ballM(0.098,hair,1.34,0.34,0.56); bang.position.set(0,0.214,0.086); head.add(bang);
+  const sideL=ballM(0.052,hair,0.55,0.95,0.62); sideL.position.set(-0.146,0.176,-0.010); head.add(sideL);
+  const sideR=ballM(0.052,hair,0.55,0.95,0.62); sideR.position.set( 0.146,0.176,-0.010); head.add(sideR);
+  [-0.056,0.056].forEach(x=>{
+    const e=ballM(0.027,eyeM,1,1.08,0.72); e.position.set(x,0.144,0.132); head.add(e);
+    const hl=ballM(0.0085,white,1,1,1,12); hl.position.set(x+0.009,0.153,0.152); head.add(hl);
+  });
+  [-0.098,0.098].forEach(x=>{
+    const b=ballM(0.027,blush,1,0.60,0.26); b.position.set(x,0.096,0.122); head.add(b);
+  });
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.030,0.0075,8,16,Math.PI), mouthM);
+  smile.position.set(0,0.104,0.142); smile.rotation.z=Math.PI; smile.rotation.x=-0.20; head.add(smile);
+
+  /* 双臂：上臂(袖) → 前臂(肤色) → 掌 → 四指各 3 段 + 拇指 2 段 */
+  [["R",-1],["L",1]].forEach(([s,sg])=>{
+    const shoulder=jt(torso, sg*0.132, BODY.shoulderY, 0);
+    const ball0=ballM(0.070,hoodie,1,1,1); ball0.position.y=-0.012; shoulder.add(ball0);
+    const upper=jt(shoulder,0,0,0);
+    upper.add(capMesh(0.046,BODY.upper,hoodie,16));
+    const cuff=ballM(0.048,skin,1.02,0.56,1.02); cuff.position.y=BODY.upper-0.006; upper.add(cuff);
+    const fore=jt(upper,0,BODY.upper,0);
+    fore.add(capMesh(0.040,BODY.fore,skin,16));
+    const palm=jt(fore,0,BODY.fore,0);
+    const palmMesh=ballM(0.044,skin,1.34,1.00,0.40); palmMesh.position.y=0.036; palm.add(palmMesh);
+
+    const xs=[-0.0235,-0.008,0.0085,0.024];
+    const y0=[0.058,0.062,0.058,0.052];
+    for(let i=0;i<4;i++){
+      let g=jt(palm,xs[i],y0[i],0);
+      const segs=[];
+      for(let k=0;k<3;k++){
+        const len=BODY.finger[i][k], r=BODY.fingerR[i];
+        g.add(fingerMesh(r,len,skin));
+        segs.push(g);
+        if(k<2) g=jt(g,0,len,0);
+      }
+      hand[s].f.push(segs);
+    }
+    /* 拇指：外展基座 + 2 段 */
+    const th=jt(palm, sg*0.040, 0.010, 0.006);
+    th.rotation.z = sg*-1.05; th.rotation.x = 0.26;
+    th.add(fingerMesh(0.0105,0.036,skin));
+    const th2=jt(th,0,0.036,0);
+    th2.add(fingerMesh(0.0096,0.028,skin));
+    hand[s].t=[th,th2];
+
+    bones["upper"+s]=upper; bones["fore"+s]=fore; bones["palm"+s]=palm;
+  });
+  bones.head=head; bones.torso=torso; bones.neck=neck; bones.hips=hips;
+
+  /* 记录初始姿态，供每帧重置 */
+  const all=[];
+  root.traverse(o=>{ if(o.isGroup){ o.userData.q0=o.quaternion.clone(); all.push(o); } });
+  return { root, bones, hand, all };
+}
+
 function resetBones(){
   if(!stage.bones) return;
   stage.bones.forEach(b=>{ if(b.userData.q0) b.quaternion.copy(b.userData.q0); });
@@ -900,22 +1094,25 @@ function bendFinger(b, amt){
 function applyFingers(preset, side, mul){
   const h=SIGN_HAND[preset]||SIGN_HAND.open;
   const m=(mul===undefined)?1:mul;
-  [["idx",h.idx],["mid",h.mid],["ring",h.ring]].forEach(([k,v])=>{
-    bendFinger(bG(k+side+"0"), v[0]*m);
-    bendFinger(bG(k+side+"1"), v[1]*m);
+  const H=stage.hand&&stage.hand[side]; if(!H) return;
+  H.f.forEach((segs,i)=>{
+    const v=h.f[i]||h.f[0];
+    segs.forEach((b,k)=>{ bendFinger(b, (v[k]||0)*m); });
   });
-  const th=bG("thumb"+side+"0");
-  if(th){
-    bendFinger(th, (h.thumbCurl||0)*m);
-    th.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1), h.thumbOut||0));
+  if(H.t&&H.t[0]){
+    const sgn = side==="R" ? 1 : -1;
+    bendFinger(H.t[0], (h.t?h.t[0]:0)*m);
+    bendFinger(H.t[1], (h.t?h.t[1]:0)*0.75*m);
+    const spread=((h.spread===undefined)?0.55:h.spread)-0.55;
+    H.t[0].quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1), sgn*spread*1.1));
   }
-  bendFinger(bG("thumb"+side+"1"), (h.thumbCurl||0)*0.7*m);
 }
 function applyPose(i,t){
   if(!stage.ready||!stage.model) return;
   const p=SIGN_POSE[i]; if(!p) return;
   resetBones();
-  [["R",p],["L",p.L]].forEach(([s,a])=>{
+  [["R",p],["L",p.L]].forEach(([s,raw])=>{
+    const a=(raw&&raw.t)?raw:REST_ARM[s];
     if(!a||!a.t) return;
     ikArm(s, new THREE.Vector3(a.t[0],a.t[1],a.t[2]), new THREE.Vector3(a.p[0],a.p[1],a.p[2]));
     const f=new THREE.Vector3(a.f?a.f[0]:0, a.f?a.f[1]:1, a.f?a.f[2]:0);
@@ -923,66 +1120,75 @@ function applyPose(i,t){
     if(p.osc && p.osc.side===s && p.osc.type==="wave"){
       f.add(new THREE.Vector3(p.osc.amp*Math.sin(Math.PI*2*p.osc.freq*t),0,0)).normalize();
     }
-    // 手掌三块掌骨统一朝向，保证掌心与手指不自相矛盾
-    [0,1,2].forEach(k=>{ const b=bG("palm"+s+k); if(b) orientBone(b,f,n); });
+    orientBone(bG("palm"+s), f, n);
     const mul=(p.osc && p.osc.side===s && p.osc.type==="rub")
-      ? 1+0.28*Math.sin(Math.PI*2*p.osc.freq*t) : 1;
+      ? 1+0.30*Math.sin(Math.PI*2*p.osc.freq*t) : 1;
     applyFingers(p.hand||"open", s, mul);
   });
   const hd=bG("head");
-  if(p.head&&hd) hd.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.head[0],p.head[1],p.head[2])));
+  if(hd){
+    if(p.head) hd.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.head[0],p.head[1],p.head[2])));
+    if(p.osc && p.osc.type==="shake") hd.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), p.osc.amp*Math.sin(Math.PI*2*p.osc.freq*t)));
+  }
   const tp=bG("torso");
   if(p.body&&tp) tp.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.body[0],p.body[1],p.body[2])));
 }
 function initStage3d(){
   const host=$("#stage3d"); if(!host) return;
-  if(!window.THREE || !THREE.GLTFLoader){ stageFallback(host,"三维引擎未加载，已回退到平面手势示意图。"); return; }
+  if(!window.THREE){ stageFallback(host,"三维引擎未加载，已回退到平面手势示意图。"); return; }
   try{
     const w=host.clientWidth||640, h=host.clientHeight||340;
     stage.scene=new THREE.Scene();
     stage.scene.background=new THREE.Color(0xeef4f3);
-    stage.camera=new THREE.PerspectiveCamera(42,w/h,.1,100);
-    stage.camera.position.set(0.62,1.28,3.95);
+    stage.camera=new THREE.PerspectiveCamera(40,w/h,.1,100);
+    stage.camera.position.set(0,0.90,2.30);
     stage.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
     stage.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     stage.renderer.setSize(w,h);
     stage.renderer.setClearColor(0xeef4f3,1);
     stage.renderer.shadowMap.enabled=true;
     host.appendChild(stage.renderer.domElement);
-    stage.scene.add(new THREE.AmbientLight(0xffffff,.78));
-    const key=new THREE.DirectionalLight(0xffffff,.95); key.position.set(2,4,3); key.castShadow=true; stage.scene.add(key);
-    const fill=new THREE.DirectionalLight(0xdfeefc,.4); fill.position.set(-2,2,-2); stage.scene.add(fill);
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20), new THREE.ShadowMaterial({opacity:.12}));
+    stage.scene.add(new THREE.AmbientLight(0xffffff,.80));
+    const key=new THREE.DirectionalLight(0xffffff,.92); key.position.set(1.6,3.4,2.8); key.castShadow=true;
+    key.shadow.mapSize.set(1024,1024); stage.scene.add(key);
+    const fill=new THREE.DirectionalLight(0xdfeefc,.42); fill.position.set(-2.2,1.8,-1.6); stage.scene.add(fill);
+    const rim=new THREE.DirectionalLight(0xffe9d7,.30); rim.position.set(0,1.2,-3); stage.scene.add(rim);
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20), new THREE.ShadowMaterial({opacity:.13}));
     ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; stage.scene.add(ground);
     stage.controls=new THREE.OrbitControls(stage.camera, stage.renderer.domElement);
-    stage.controls.target.set(0,1.0,0); stage.controls.enablePan=false;
-    stage.controls.minDistance=2.2; stage.controls.maxDistance=6;
+    stage.controls.target.set(0,0.80,0); stage.controls.enablePan=false;
+    stage.controls.minDistance=1.4; stage.controls.maxDistance=5;
     stage.controls.autoRotate=false; stage.controls.autoRotateSpeed=1.2;
     stage.clock=new THREE.Clock();
-    const b64=window.ROBOT_GLB_B64||"";
-    const bin=Uint8Array.from(atob(b64), c=>c.charCodeAt(0));
-    new THREE.GLTFLoader().parse(bin.buffer, "", g=>{
-      const model=g.scene;
-      model.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
-      let box=new THREE.Box3().setFromObject(model);
-      let size=box.getSize(new THREE.Vector3());
-      const sc=size.y>0?2.2/size.y:1;
-      model.scale.setScalar(sc);
-      box=new THREE.Box3().setFromObject(model);
-      const c=box.getCenter(new THREE.Vector3());
-      model.position.x-=c.x; model.position.z-=c.z; model.position.y-=box.min.y;
-      stage.scene.add(model);
-      stage.model=model;
-      stage.baseY=model.position.y;
-      resolveBones(model);
-      // 占位机器人头部过大，缩到 0.68 让手臂与手型动作更清楚（只缩放头骨，不影响身高与落地）
-      const hb=model.getObjectByName("Head_1");
-      if(hb) hb.scale.setScalar(0.68);
-      stage.controls.target.set(0,1.02,0);
-      stage.ready=true;
-      window.LB3D={ stage, applyPose, poses:SIGN_POSE, bones:()=>Object.keys(stage.map) };
-      applyPose(state.signActive||0, 0);
-    }, ()=>stageFallback(host,"三维模型加载失败，已回退到平面手势示意图。"));
+
+    const av=buildAvatar();
+    stage.scene.add(av.root);
+    stage.model=av.root;
+    stage.map=av.bones;
+    stage.hand=av.hand;
+    stage.bones=av.all;
+    stage.L={ R:{ up:BODY.upper, fo:BODY.fore }, L:{ up:BODY.upper, fo:BODY.fore } };
+    stage.ready=true;
+    window.LB3D={ stage, applyPose, poses:SIGN_POSE, hands:()=>Object.keys(SIGN_HAND), bones:()=>Object.keys(stage.map) };
+    applyPose(state.signActive||0, 0);
+    /* 调试用：index.html?pose=3#/sign 直接定格第 4 个词的姿态，方便逐词截图核对穿模 */
+    const mp=/[?&]pose=(\d+)/.exec(location.search);
+    if(mp){ stage.freeze=true; stage.signIdx=Math.min(SIGN_POSE.length-1,Number(mp[1])); applyPose(stage.signIdx,0.3); }
+    if(/[?&]only=stage/.test(location.search)){ host.classList.add("stage-full"); }
+    const mc=/[?&]cam=(front|side|q|close)/.exec(location.search);
+    if(mc){
+      if(mc[1]==="side") stage.camera.position.set(2.05,0.92,0.30);
+      else if(mc[1]==="q") stage.camera.position.set(1.45,0.95,1.55);
+      else if(mc[1]==="close"){
+        const tt=SIGN_POSE[stage.signIdx||0].t;
+        stage.controls.target.set(tt[0],tt[1],tt[2]);
+        stage.camera.position.set(tt[0]+0.02,tt[1]+0.04,tt[2]+0.55);
+        stage.controls.minDistance=0.2;
+      }
+      stage.controls.target.set(stage.controls.target.x||0, stage.controls.target.y||0.80, stage.controls.target.z||0);
+      stage.controls.update();
+    }
+
     loop3d();
     setTimeout(resize3d,300); setTimeout(resize3d,900);
     window.addEventListener("resize", resize3d);
@@ -999,7 +1205,7 @@ function loop3d(){
   stage.raf=requestAnimationFrame(loop3d);
   if(stage.clock) stage.clock.getDelta();
   const t=performance.now()/1000-(stage.signT0||0);
-  applyPose(stage.signIdx||0,t);
+  if(!stage.freeze) applyPose(stage.signIdx||0,t);
   if(stage.controls) stage.controls.update();
   if(stage.renderer&&stage.scene&&stage.camera) stage.renderer.render(stage.scene,stage.camera);
 }
@@ -1018,17 +1224,17 @@ function stopStage3d(){
 function renderSign(){
   app.innerHTML = `
     <div class="card">
-      <h2>手语窄场景演示（7 个固定示意词）</h2>
+      <h2>手语窄场景演示（14 个固定示意词）</h2>
       <div class="guide">
         <b>这个模块怎么演示（不开摄像头也能完成）：</b><br>
-        ① 点「▶ 自动演示」，页面每隔 2.6 秒自动切换一个手语词的骨骼姿态；也可以手动点词卡或按键盘 <span class="kbd">1</span>–<span class="kbd">7</span>。<br>
+        ① 点「▶ 自动演示」，页面每隔 2.6 秒自动切换一个手语词的骨骼姿态；也可以手动点词卡或按键盘 <span class="kbd">1</span>–<span class="kbd">9</span>。<br>
         ② 对照屏幕上的动作示意图用手比出对应动作，念出下方“演示话术”。<br>
         ③ 摄像头只是取景备选：点开后拍摄 / 上传图片，再点对应词确认；打不开直接走词卡，不影响演示。
       </div>
       <div class="stage3d" id="stage3d">
-        <span class="stage-tag">3D 演示模型（拖拽可旋转查看）</span>
+        <span class="stage-tag">3D 卡通形象「小语」（拖拽可旋转查看）</span>
         <span class="stage-act" id="stageAct">模型示意动作：挥手</span>
-        <span class="stage-note">3D 模型为动作示意，细节手型以右侧示意图为准</span>
+        <span class="stage-note">三维形象按示意图摆姿势（五指齐全），细节手型以右侧示意图为准</span>
       </div>
       <div class="sign-layout">
         <div class="cam-box">
@@ -1041,7 +1247,7 @@ function renderSign(){
             <button id="camUpload" class="ghost">上传图片</button>
             <button id="camStop" class="ghost" disabled>关闭摄像头</button>
           </div>
-          <p class="note">兜底方案：摄像头打不开 / 被禁用时，直接点右侧词卡，或按键盘 1–7，演示不会中断。</p>
+          <p class="note">兜底方案：摄像头打不开 / 被禁用时，直接点右侧词卡，或按键盘 1–9，演示不会中断。</p>
           <input type="file" id="fileInput" accept="image/*" hidden>
         </div>
         <div>
@@ -1075,7 +1281,7 @@ function renderSign(){
   };
   document.onkeydown = e=>{
     if(state.view!=="sign") return;
-    if(e.key>="1" && e.key<="7") pickSign(Number(e.key)-1);
+    if(e.key>="1" && e.key<="9") pickSign(Number(e.key)-1);
   };
 }
 
@@ -1132,7 +1338,7 @@ async function startCam(){
     $("#camImg").hidden = true; $("#canvas").hidden = true;
     $("#camStart").disabled = true; $("#camShot").disabled = false; $("#camStop").disabled = false;
   }catch(err){
-    showSignResult("摄像头无法开启（权限拒绝 / 设备占用 / 浏览器限制）。请使用「上传图片」或直接点词卡、按键盘 1–7 继续演示。");
+    showSignResult("摄像头无法开启（权限拒绝 / 设备占用 / 浏览器限制）。请使用「上传图片」或直接点词卡、按键盘 1–9 继续演示。");
     $("#camShot").disabled = true;
   }
 }
@@ -1142,7 +1348,7 @@ function captureShot(){
   c.width = v.videoWidth || 640; c.height = v.videoHeight || 480;
   c.getContext("2d").drawImage(v,0,0,c.width,c.height);
   c.hidden = false; v.hidden = true;
-  showSignResult("已拍摄画面，请在右侧 7 个候选词中确认识别结果（点击词卡或按键盘 1–7）。");
+  showSignResult("已拍摄画面，请在右侧 14 个候选词中确认识别结果（点击词卡或按键盘 1–9）。");
 }
 
 function stopCam(){
@@ -1174,13 +1380,19 @@ function runSelfTest(){
   T("翻译","在线结果缓存已就绪",()=> (typeof MT_CACHE==="object" && typeof MT_CACHE.get==="function") ? true : "缓存不可用");
   T("翻译","离线模式开关可用",()=> typeof state.offline==="boolean" ? true : "开关字段缺失");
   T("安全","用户输入 <b> 被转义",()=> esc("<b>")==="&lt;b&gt;" ? true : "得到 "+esc("<b>"));
-  T("手语","7 个手语词都有示意图",()=> SIGNS.every(s=>!!s.svg) ? true : "有词缺图");
+  T("手语","14 个手语词都有示意图",()=> SIGNS.length===14 && SIGNS.every(s=>!!s.svg) ? true : "词数 "+SIGNS.length);
   T("手语","文字→手语词桥接：你好",()=> findSignByText("你好")>=0 ? true : "未匹配");
   T("手语","文字→手语词桥接：多少钱",()=> findSignByText("多少钱")>=0 ? true : "未匹配");
-  T("3D","骨骼命中 ≥ 20 根",()=>{ if(!stage.ready) return "未加载 3D（先在「手语演示」页打开再自检，此处不计为失败）"; return stage.bones.length>=20 ? true : "命中 "+stage.bones.length+" 根"; });
-  T("3D","7 个词的姿态表齐全",()=> SIGN_POSE.length===7 ? true : "实际 "+SIGN_POSE.length+" 条");
+  T("手语","文字→手语词桥接：不知道",()=> findSignByText("不知道")>=0 ? true : "未匹配");
+  T("3D","手部结构：4 指 ×3 段 + 拇指 2 段（含小指）",()=> (BODY.finger.length===4 && BODY.finger.every(f=>f.length===3) && BODY.thumb.length===2) ? true : "结构不全");
+  T("3D","形象配色齐全（肤色/卫衣/发色/腮红）",()=> (AVATAR_COLOR.skin&&AVATAR_COLOR.hoodie&&AVATAR_COLOR.hair&&AVATAR_COLOR.blush) ? true : "缺色值");
+  T("3D","关节组 ≥ 20 个（进手语页后为实时计数）",()=>{ if(!stage.ready) return "未加载 3D（先在「手语演示」页打开再自检，此处不计为失败）"; return stage.bones.length>=20 ? true : "命中 "+stage.bones.length+" 组"; });
+  T("3D","14 个词的姿态表齐全",()=> SIGN_POSE.length===SIGNS.length ? true : "姿态 "+SIGN_POSE.length+" / 词 "+SIGNS.length);
+  T("3D","手型预设 ≥ 6 套",()=> Object.keys(SIGN_HAND).length>=6 ? true : "实际 "+Object.keys(SIGN_HAND).length+" 套");
   T("3D","姿态表字段完整（t/p/f/n/hand）",()=> SIGN_POSE.every(p=>p.t&&p.p&&p.f&&p.n&&p.hand) ? true : "有字段缺失");
-  T("3D","双手词（医院）配了左手",()=> !!SIGN_POSE[2].L ? true : "缺左手姿态");
+  T("3D","防穿模：所有腕位都在身体前方 z ≥ 0.15",()=>{ const bad=SIGN_POSE.map((p,i)=>[p,p.L]).filter(([a,b])=> (a.t&&a.t[2]<0.15)||(b&&b.t&&b.t[2]<0.15)).length; return bad===0 ? true : bad+" 个词腕位过近"; });
+  T("3D","双手词前后错开（不重叠）",()=>{ const two=SIGN_POSE.filter(p=>p.L&&p.t&&Math.abs(p.t[2]-p.L.t[2])<0.03); return two.length===0 ? true : two.length+" 个双手词同深度"; });
+  T("3D","双手词（医院/爱/帮忙）都配了左手",()=> !!SIGN_POSE[2].L && !!SIGN_POSE[11].L && !!SIGN_POSE[12].L ? true : "缺左手姿态");
   // 备注非空但结果为字符串 = 跳过，不算失败
   rows.forEach(r=>{ if(!r.ok && r.detail && r.detail.indexOf("未加载 3D")===0) r.skip=true; });
   return rows;
@@ -1204,7 +1416,7 @@ function renderTest(){
           ${rows.map(r=>`<tr><td>${r.group}</td><td>${esc(r.name)}</td><td style="color:${r.ok||r.skip?"var(--teal)":"var(--accent)"};font-weight:600">${r.ok?"通过":(r.skip?"跳过":"未过")}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}
         </tbody>
       </table>
-      <p class="note">说明：3D 两项需要先进「手语演示」页加载模型，再回来自检才能看到骨骼计数；其余断言不依赖网络。</p>
+      <p class="note">说明：只有「关节组计数」这一条需要先进「手语演示」页加载模型（其余断言不依赖网络与模型）。</p>
     </div>`;
   const b=$("#rerun"); if(b) b.onclick=renderTest;
 }
@@ -1216,7 +1428,7 @@ function renderDefense(){
       <div class="step"><div class="n">1</div><div><strong>开场（20 秒）：</strong>介绍项目名 LinguaBridge，目标是帮方言使用者、外语沟通者和听障人群做跨语言沟通；说明今天演示的是 MVP 原型。</div></div>
       <div class="step"><div class="n">2</div><div><strong>方言·多语言互译（60 秒）：</strong>打开互译页，选源语言四川话、目标语言英语；先点词卡展示离线短句，再在输入框打一句长句（如“我想去医院看医生”）展示在线翻译；切换日语 / 俄语，点「⇄」交换方向演示反向链路。</div></div>
       <div class="step"><div class="n">2.5</div><div><strong>粤语链路（30 秒）：</strong>源语言切“粤语”，输入“醫院點行呀？”→ 词库直出“医院怎么走”；再点「⇄」演示普通话→粤语（“多少钱”→“幾錢呀？”）；最后演示粤语→英语的两段式（粤语先经词库转普通话，再在线转英文）。讲清口径：词库内 22 个常用句是人工校对的准确结果，词库外为参考级在线翻译。</div></div>
-      <div class="step"><div class="n">3</div><div><strong>手语演示（60 秒）：</strong>打开手语页，点「▶ 自动演示」逐个切换 7 个词的骨骼姿态；对照示意图用手比动作，念出每个词的演示话术。摄像头为备选取景，打不开直接点词卡或按 1–7，不影响演示。<br><b>口径（务必先说）：</b>页面把两件事分开——「动作分解」是真手语的标准手型；3D 模型按示意图摆骨骼姿态做近似示意，用来证明视觉通道能跑通，<b>不是</b>写实手语动捕，也未做手语母语者校准。评委问到模型动作与文字不完全一致时，就按这句解释。</div></div>
+      <div class="step"><div class="n">3</div><div><strong>手语演示（60 秒）：</strong>打开手语页，点「▶ 自动演示」逐个切换 14 个词的骨骼姿态；对照示意图用手比动作，念出每个词的演示话术。摄像头为备选取景，打不开直接点词卡或按 1–9，不影响演示。<br><b>口径（务必先说）：</b>页面把两件事分开——「动作分解」是真手语的标准手型；3D 卡通形象按示意图摆骨骼姿态做近似示意（五指齐全、手位在身体前方，用于证明视觉通道能跑通），<b>不是</b>写实手语动捕，也未做手语母语者校准。评委问到模型动作与文字不完全一致时，就按这句解释。</div></div>
       <div class="step"><div class="n">4</div><div><strong>收尾与边界（40 秒）：</strong>回到本页，讲清评测设计、当前边界和后续规划；强调先跑通一个真实沟通场景的闭环，再扩展词汇与语种。</div></div>
     </div>
 
@@ -1224,7 +1436,7 @@ function renderDefense(){
       <h2>答辩边界口径（被追问时这样回答）</h2>
       <table>
         <tr><th style="width:30%">可能被问到</th><th>建议回答口径</th></tr>
-        <tr><td>手语是不是已经能实时翻译？</td><td>不是。当前只做 7 个孤立常用词的动作示意图演示，验证“摄像头 → 关键点 → 分类 → 文字”这条链路的产品形态；连续手语识别和手语生成不在本版范围内。</td></tr>
+        <tr><td>手语是不是已经能实时翻译？</td><td>不是。当前只做 14 个孤立常用词的动作示意图 + 三维卡通形象演示，验证“摄像头 → 关键点 → 分类 → 文字”这条链路的产品形态；连续手语识别和手语生成不在本版范围内。</td></tr>
         <tr><td>长句翻译是本地翻译的吗？</td><td>联网时调用在线翻译接口完成长句互译，断网回落内置离线词库；正式链路规划为 ASR（语音识别）→ 术语库后编辑 → 翻译 → TTS 合成，翻译质量由术语表和评测集约束。</td></tr>
         <tr><td>“双向”是同声传译吗？</td><td>是轮流式双向：一方说完、系统出结果、另一方再回应；不承诺零延迟同传。手语侧同样是轮流双向演示。</td></tr>
         <tr><td>为什么不直接训练一个大模型？</td><td>大一阶段核心工作是串起链路、建术语表、做评测集和 baseline 对比；模型以调用现成 API / 开源模型为主，把精力放在真实场景闭环和效果验证上。</td></tr>
