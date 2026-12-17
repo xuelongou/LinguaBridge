@@ -1456,19 +1456,29 @@ function applyPose(i,t){
  * 同一份手指方向投影到平面，用 SVG 画一个 2D 纸片人。所以两个通道的手位是一致的，
  * 2D 负责好看（答辩演示），3D 负责证明底层是真正的骨骼姿态系统。
  */
-const AV2 = { ready:false, raf:0, signIdx:0, t0:0, freeze:false, arms:null, root:null, head:null, eyes:[], svg:null, R:null, L:null };
+const AV2 = { ready:false, raf:0, signIdx:0, t0:0, freeze:false, arms:null, root:null, head:null, eyes:[], svg:null, R:null, L:null, skin:"girl", eyeRy:0.050 };
 const AV2S = { S:380, cx:214, cy:470, shX:0.092, shY:0.641, up:0.165, fo:0.145, hk:0.95 };
 const A2X = x=>AV2S.cx + x*AV2S.S;
 const A2Y = y=>AV2S.cy - y*AV2S.S;
 
+/* 2D 的两套皮肤：小语（人）/ 小黄龙（奶萌小恐龙）。只换颜色与身体画法，动作与 IK 完全共用 */
+const AV2_SKIN = {
+  girl:  { fo:"#fad8bd", up:"#2ec4b4", sh:"#2ec4b4", wr:"#fad8bd", wFo:0.062, wUp:0.070, eyeRy:0.050, hk:0.95,
+           hand:{ sk:"#fad8bd", sk2:"#f7cbad", ln:"#dfa47f", pad:null, claw:null } },
+  dragon:{ fo:"#f7c948", up:"#f7c948", sh:"#f7c948", wr:"#f7c948", wFo:0.086, wUp:0.094, eyeRy:0.058, hk:1.12, shR:0.062, elb:0.34,
+           hand:{ sk:"#f8cd5c", sk2:"#f2c04a", ln:"#dda22c", pad:"#ffb2a4", claw:"#8d6b4f" } }
+};
+
 /* 六套手型（画在 44×60 的格子里，腕点在 (22,60)，手指朝上） */
-function av2HandArt(kind){
-  const SK="#fad8bd", SK2="#f7cbad", LN="#dfa47f";
+function av2HandArt(kind, skin){
+  const C=(AV2_SKIN[skin]||AV2_SKIN.girl).hand;
+  const SK=C.sk, SK2=C.sk2, LN=C.ln;
   const st=`fill="${SK}" stroke="${LN}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
   const rect=(x,y,w,h,r)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${st}/>`;
   const curve=(d,w)=>`<path d="${d}" fill="none" stroke="${LN}" stroke-width="${w+1.6}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${SK}" stroke-width="${w}" stroke-linecap="round"/>`;
   const palm=rect(11,26,22,32,10);
   const fistBase=rect(9,26,26,32,13);
+  const art=(()=>{
   switch(kind){
     case "fist":
       return `${fistBase}
@@ -1478,7 +1488,7 @@ function av2HandArt(kind){
       return `${rect(10,28,24,30,12)}${rect(17.5,5,8.4,26,4.2)}
         ${curve("M 11 36 C 15 32 21 32 24 35", 8)}`;
     case "point":
-      return `${rect(10,27,24,31,12)}${rect(12.5,2.5,7.6,27,3.8)}
+      return `${rect(10,27,24,31,12)}${rect(22-(skin==="dragon"?4.9:3.8),2.5,(skin==="dragon"?9.8:7.6),27,(skin==="dragon"?4.9:3.8))}
         <path d="M 21 30 V 34 M 26 30.5 V 34" stroke="${LN}" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>`;
     case "pinch":
       return `${palm}
@@ -1497,10 +1507,69 @@ function av2HandArt(kind){
         ${rect(11.2,9,6.2,21,3.1)}${rect(17.6,6,6.2,24,3.1)}${rect(24,8,6.2,22,3.1)}${rect(30.2,14,5.8,16,2.9)}
         <g transform="rotate(-26 9 35)">${rect(2.6,27,6.6,17,3.3)}</g>`;
   }
+  })();
+  /* 小黄龙：掌心肉垫 + 指尖小爪，靠这两样把"奶龙味"做出来（人形皮肤不加） */
+  const pad = C.pad ? `<ellipse cx="22" cy="41" rx="7.4" ry="8.4" fill="${C.pad}" opacity=".60"/>` : "";
+  const claws = C.claw ? [[14.4,7.6],[20.8,4.4],[27.2,6.4],[33.2,12.6]]
+      .map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.8" fill="${C.claw}"/>`).join("") : "";
+  const showPad = (kind==="open"||kind==="cup");
+  return art + (showPad?pad:"") + (showPad&&kind==="open"?claws:"");
+}
+
+/* 小黄龙：按奶龙那套"圆胖 + 奶白肚皮 + 大绿眼 + 三趾小爪"的路子画，纯色填充无描边，头与身体同色所以接缝看不见 */
+function av2DragonArt(){
+  return `
+  <ellipse cx="0" cy="0.014" rx="0.262" ry="0.032" fill="#b9861f" opacity=".12"/>
+  <!-- 尾巴（先画，压在身体后面） -->
+  <path d="M 0.086 0.290 C 0.190 0.306 0.256 0.264 0.280 0.208
+           C 0.290 0.180 0.272 0.160 0.248 0.170
+           C 0.210 0.186 0.172 0.192 0.134 0.188 Z" fill="#eeb43a"/>
+  <!-- 短腿 + 大脚 + 三趾爪 -->
+  <rect x="-0.126" y="0.052" width="0.114" height="0.252" rx="0.056" fill="#f7c948"/>
+  <rect x="0.012" y="0.052" width="0.114" height="0.252" rx="0.056" fill="#f7c948"/>
+  <ellipse cx="-0.068" cy="0.044" rx="0.080" ry="0.038" fill="#f7c948"/>
+  <ellipse cx="0.068" cy="0.044" rx="0.080" ry="0.038" fill="#f7c948"/>
+  ${[-0.110,-0.068,-0.026].map(x=>`<ellipse cx="${x}" cy="0.014" rx="0.012" ry="0.010" fill="#8d6b4f"/>`).join("")}
+  ${[0.026,0.068,0.110].map(x=>`<ellipse cx="${x}" cy="0.014" rx="0.012" ry="0.010" fill="#8d6b4f"/>`).join("")}
+  <!-- 两腿内侧在下半段并起来，只在上半段留一道浅 V，别露出背景 -->
+  <rect x="-0.023" y="0.020" width="0.046" height="0.105" rx="0.023" fill="#f7c948"/>
+  <!-- 圆胖身体（下缘中心下探到 0.10，两腿之间只留一道浅 V） -->
+  <path d="M -0.118 0.700 C -0.160 0.640 -0.178 0.540 -0.172 0.430
+           C -0.162 0.310 -0.138 0.230 -0.090 0.178
+           C -0.058 0.146 -0.028 0.105 0 0.105
+           C 0.028 0.105 0.058 0.146 0.090 0.178
+           C 0.138 0.230 0.162 0.310 0.172 0.430
+           C 0.178 0.540 0.160 0.640 0.118 0.700 Z" fill="#f7c948" stroke="#f7c948" stroke-width="0.020" stroke-linejoin="round"/>
+  <!-- 肩带补形：把头和身体之间那圈背景色月牙填掉，同时做出圆肩膀 -->
+  <ellipse cx="0" cy="0.650" rx="0.174" ry="0.080" fill="#f7c948" stroke="#f7c948" stroke-width="0.018"/>
+  <!-- 奶白肚皮 -->
+  <ellipse cx="0" cy="0.398" rx="0.106" ry="0.126" fill="#fff4d8"/>
+  <!-- 头（同色大圆顶，下缘压到 0.64，和身体叠住不留缝） -->
+  <g class="av2-head" transform="rotate(0 0 0.86)">
+    <path d="M -0.180 0.672 C -0.210 0.772 -0.212 0.888 -0.182 0.962
+             C -0.146 1.052 -0.066 1.090 0 1.090
+             C 0.066 1.090 0.146 1.052 0.182 0.962
+             C 0.212 0.888 0.210 0.772 0.180 0.672
+             C 0.140 0.598 -0.140 0.598 -0.180 0.672 Z" fill="#f7c948"/>
+    <!-- 大绿眼 -->
+    <ellipse class="av2-eye" cx="-0.080" cy="0.898" rx="0.050" ry="0.058" fill="#fcfdfb"/>
+    <ellipse class="av2-eye" cx="0.080" cy="0.898" rx="0.050" ry="0.058" fill="#fcfdfb"/>
+    <ellipse cx="-0.075" cy="0.892" rx="0.034" ry="0.040" fill="#4f9e45"/>
+    <ellipse cx="0.075" cy="0.892" rx="0.034" ry="0.040" fill="#4f9e45"/>
+    <circle cx="-0.073" cy="0.892" r="0.017" fill="#20241c"/>
+    <circle cx="0.073" cy="0.892" r="0.017" fill="#20241c"/>
+    <circle cx="-0.086" cy="0.912" r="0.012" fill="#ffffff"/>
+    <circle cx="0.062" cy="0.912" r="0.012" fill="#ffffff"/>
+    <circle cx="-0.062" cy="0.874" r="0.006" fill="#ffffff"/>
+    <circle cx="0.086" cy="0.874" r="0.006" fill="#ffffff"/>
+    <!-- 小嘴 -->
+    <path d="M -0.030 0.800 Q 0 0.776 0.030 0.800" fill="none" stroke="#a4692f" stroke-width="0.010" stroke-linecap="round"/>
+  </g>`;
 }
 
 /* 静态身体：直接按世界坐标画（外层 g 做平移 + 上下翻转），和 3D 的 Q 版比例对齐 */
-function av2BodyArt(){
+function av2BodyArt(skin){
+  if(skin==="dragon") return av2DragonArt();
   return `
   <ellipse cx="0" cy="0.026" rx="0.300" ry="0.038" fill="#0d6e66" opacity=".09"/>
   <!-- 双腿 + 鞋 -->
@@ -1547,30 +1616,33 @@ function av2BodyArt(){
   </g>`;
 }
 
-function buildAvatar2d(){
+function buildAvatar2d(skin){
+  const b1 = skin==="dragon" ? "#fffdf6" : "#f5fbfa";
+  const b2 = skin==="dragon" ? "#fdf2e0" : "#e6f1ef";
   return `<svg class="av2" viewBox="0 0 428 480" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="av2bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f5fbfa"/><stop offset="1" stop-color="#e6f1ef"/></linearGradient></defs>
+      <stop offset="0" stop-color="${b1}"/><stop offset="1" stop-color="${b2}"/></linearGradient></defs>
     <rect x="0" y="0" width="428" height="480" fill="url(#av2bg)"/>
     <g class="av2-root">
-      <g transform="translate(${AV2S.cx} ${AV2S.cy}) scale(${AV2S.S} ${-AV2S.S})">${av2BodyArt()}</g>
+      <g transform="translate(${AV2S.cx} ${AV2S.cy}) scale(${AV2S.S} ${-AV2S.S})">${av2BodyArt(skin)}</g>
       <g id="av2Arms"></g>
     </g>
   </svg>`;
 }
 
-function av2ArmNode(){
+function av2ArmNode(skin){
+  const C=AV2_SKIN[skin]||AV2_SKIN.girl;
   const NS="http://www.w3.org/2000/svg";
   const g=document.createElementNS(NS,"g");
   /* 整条手臂先画成一根皮肤的折线（肩→肘→腕），再用袖子那条折线盖住上臂，
      这样肘部是一个圆头袖口，不会出现"色块切出个尖角"的接缝 */
   g.innerHTML=`
-    <path class="a-fo" fill="none" stroke="#fad8bd" stroke-width="${(0.062*AV2S.S).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle class="a-sh" r="${(0.044*AV2S.S).toFixed(1)}" fill="#2ec4b4"/>
-    <path class="a-up" fill="none" stroke="#2ec4b4" stroke-width="${(0.070*AV2S.S).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle class="a-wr" r="${(0.030*AV2S.S).toFixed(1)}" fill="#fad8bd"/>
+    <path class="a-fo" fill="none" stroke="${C.fo}" stroke-width="${(C.wFo*AV2S.S).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle class="a-sh" r="${((C.shR||0.044)*AV2S.S).toFixed(1)}" fill="${C.sh}"/>
+    <path class="a-up" fill="none" stroke="${C.up}" stroke-width="${(C.wUp*AV2S.S).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle class="a-wr" r="${(0.030*AV2S.S).toFixed(1)}" fill="${C.wr}"/>
     <g class="a-hand">${["open","fist","thumbs","point","pinch","cup"]
-      .map(k=>`<g data-k="${k}" style="display:none">${av2HandArt(k)}</g>`).join("")}</g>`;
+      .map(k=>`<g data-k="${k}" style="display:none">${av2HandArt(k,skin)}</g>`).join("")}</g>`;
   return g;
 }
 
@@ -1591,7 +1663,9 @@ function av2Apply(i,t){
     const raw = s==="R" ? p : ((p.L&&p.L.t)?p.L:REST_ARM.L);
     const a = (raw&&raw.t)?raw:REST_ARM[s];
     if(!a||!a.t) return;
-    const d2=tw[s]||[0,0];
+    let d2=tw[s]||[0,0];
+    /* 小黄龙的手掌比人形大一圈："医院"两手容易糊成一团，把左手再往左挪一点 */
+    if(AV2.skin==="dragon" && i===2 && s==="L") d2=[d2[0]-0.034, d2[1]-0.008];
     const S=[sg*AV2S.shX, AV2S.shY];
     let dx=a.t[0]+d2[0]-S[0], dy=a.t[1]+d2[1]-S[1], d=Math.hypot(dx,dy)||1e-6;
     const l1=AV2S.up, l2=AV2S.fo, lim=l1+l2-0.008;
@@ -1605,7 +1679,7 @@ function av2Apply(i,t){
     let pl=[a.p?a.p[0]:sg*-0.7, a.p?a.p[1]:-0.7];
     const n=Math.hypot(pl[0],pl[1])||1;
     /* 肘部再往外侧带一点：手贴身体时（捶胸、指胸口）肘不会缩到肚子前面，正面看更自然 */
-    pl=[(pl[0]/n)+sg*0.62, (pl[1]/n)];
+    pl=[(pl[0]/n)+sg*((AV2_SKIN[AV2.skin]||AV2_SKIN.girl).elb||0.62), (pl[1]/n)];
     const n2=Math.hypot(pl[0],pl[1])||1; pl=[pl[0]/n2,pl[1]/n2];
     const dirE=(c1[0]*pl[0]+c1[1]*pl[1]) >= (c2[0]*pl[0]+c2[1]*pl[1]) ? c1 : c2;
     const E=[S[0]+dirE[0]*l1, S[1]+dirE[1]*l1];
@@ -1629,7 +1703,7 @@ function av2Apply(i,t){
     R.fo.setAttribute("d",`M ${sx1} ${sy1} L ${ex} ${ey} L ${tx} ${ty}`);
     R.wr.setAttribute("cx",tx); R.wr.setAttribute("cy",ty);
     R.sh.setAttribute("cx",sx1); R.sh.setAttribute("cy",sy1);
-    R.hand.setAttribute("transform",`translate(${A2X(T[0]).toFixed(2)} ${A2Y(T[1]).toFixed(2)}) rotate(${deg.toFixed(2)}) scale(${AV2S.hk}) translate(-22 -60)`);
+    R.hand.setAttribute("transform",`translate(${A2X(T[0]).toFixed(2)} ${A2Y(T[1]).toFixed(2)}) rotate(${deg.toFixed(2)}) scale(${((AV2_SKIN[AV2.skin]||AV2_SKIN.girl).hk||AV2S.hk)}) translate(-22 -60)`);
     const kind=(a.hand||p.hand||"open");
     R.hand.querySelectorAll("[data-k]").forEach(nd=>{ nd.style.display = nd.dataset.k===kind ? "" : "none"; });
     zs.push([a.t[2]||0.2, s]);
@@ -1651,14 +1725,17 @@ function loop2d(){
   const now=performance.now()/1000, t=now-(AV2.t0||0);
   if(!AV2.freeze) av2Apply(AV2.signIdx||0,t);
   const ph=now%3.6, k=ph<0.14 ? Math.sin(ph/0.14*Math.PI) : 0;
-  AV2.eyes.forEach(e=>e.setAttribute("ry",(0.050*(1-0.92*k)).toFixed(4)));
+  const ry0=AV2.eyeRy||0.050;
+  AV2.eyes.forEach(e=>e.setAttribute("ry",(ry0*(1-0.92*k)).toFixed(4)));
   if(AV2.root) AV2.root.setAttribute("transform",`translate(0 ${(Math.sin(now*1.6)*1.8).toFixed(2)})`);
 }
 
 function initAvatar2d(){
   const host=$("#stage3d"); if(!host) return;
   host.querySelectorAll("svg.av2").forEach(n=>n.remove());
-  const box=document.createElement("div"); box.innerHTML=buildAvatar2d();
+  const skin = state.avatarMode==="dragon2d" ? "dragon" : "girl";
+  AV2.skin=skin; AV2.eyeRy=(AV2_SKIN[skin]||AV2_SKIN.girl).eyeRy;
+  const box=document.createElement("div"); box.innerHTML=buildAvatar2d(skin);
   const svg=box.firstElementChild;
   host.appendChild(svg);
   AV2.svg=svg;
@@ -1667,7 +1744,7 @@ function initAvatar2d(){
   AV2.eyes=[...svg.querySelectorAll(".av2-eye")];
   AV2.arms=svg.querySelector("#av2Arms");
   ["R","L"].forEach(s=>{
-    const g=av2ArmNode(); g.dataset.side=s; AV2.arms.appendChild(g);
+    const g=av2ArmNode(skin); g.dataset.side=s; AV2.arms.appendChild(g);
     AV2[s]={ g, up:g.querySelector(".a-up"), fo:g.querySelector(".a-fo"),
              wr:g.querySelector(".a-wr"), sh:g.querySelector(".a-sh"), hand:g.querySelector(".a-hand") };
   });
@@ -1687,16 +1764,17 @@ function stopAvatar2d(){
   AV2.svg=null;
 }
 
-/* 通道切换：2D 卡通（默认）/ 3D 小语（初版 Q 版）/ 3D 小黄龙（奶萌外观） */
+/* 通道切换：2D 小语 / 2D 小黄龙 / 3D 小语（初版 Q 版）/ 3D 小黄龙 */
 const STAGE_MODES = {
-  "2d":     { tag:"2D 卡通形象「小语」", note:"2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准" },
-  "3d":     { tag:"3D 形象「小语」· 初版（拖拽可旋转查看）", note:"Q 版软陶小人：大头 + 短圆四肢 + 五指齐全；与 2D 共用同一张姿态表" },
-  "dragon": { tag:"3D 形象「小黄龙」· 奶萌款（拖拽可旋转查看）", note:"同一套骨骼换了外观：圆滚肚子 + 小角 + 背棘 + 短尾 + 小翅膀；手位与「小语」完全一致" },
-  "rig":    { tag:"3D 骨骼示意（拖拽可旋转查看）", note:"青球 = 关节点，管 = 骨段，头壳上的锥指脸朝向；与 2D 共用同一张姿态表" }
+  "2d":      { tag:"2D 卡通形象「小语」", note:"2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准" },
+  "dragon2d":{ tag:"2D 卡通形象「小黄龙」· 奶萌款", note:"圆胖黄身 + 奶白肚皮 + 大绿眼 + 三趾小爪；与「小语」共用同一张姿态表和同一套手位算法" },
+  "3d":      { tag:"3D 形象「小语」· 初版（拖拽可旋转查看）", note:"Q 版软陶小人：大头 + 短圆四肢 + 五指齐全；与 2D 共用同一张姿态表" },
+  "dragon":  { tag:"3D 形象「小黄龙」· 奶萌款（拖拽可旋转查看）", note:"同一套骨骼换了外观：圆滚肚子 + 小角 + 背棘 + 短尾 + 小翅膀；手位与「小语」完全一致" },
+  "rig":     { tag:"3D 骨骼示意（拖拽可旋转查看）", note:"青球 = 关节点，管 = 骨段，头壳上的锥指脸朝向；与 2D 共用同一张姿态表" }
 };
 function initStage(){
   const host=$("#stage3d"); if(!host) return;
-  const q=/[?&]avatar=(2d|3d|dragon|rig)/.exec(location.search);
+  const q=/[?&]avatar=(2d|dragon2d|3d|dragon|rig)/.exec(location.search);
   if(q) state.avatarMode=q[1];
   if(!state.avatarMode||!STAGE_MODES[state.avatarMode]) state.avatarMode="2d";
   const mode=state.avatarMode;
@@ -1709,7 +1787,7 @@ function initStage(){
   const tag=$("#stageTag"), note=$("#stageNote");
   if(tag) tag.textContent = (STAGE_MODES[mode]||STAGE_MODES["2d"]).tag;
   if(note) note.textContent = (STAGE_MODES[mode]||STAGE_MODES["2d"]).note;
-  if(mode==="2d") initAvatar2d(); else initStage3d();
+  if(mode==="2d"||mode==="dragon2d") initAvatar2d(); else initStage3d();
 }
 function stopStage(){ stopAvatar2d(); stopStage3d(); }
 
@@ -1829,7 +1907,7 @@ function renderSign(){
         <span class="stage-tag" id="stageTag">2D 卡通形象「小语」</span>
         <span class="stage-act" id="stageAct">示意动作：挥手</span>
         <div class="stage-switch" id="stageSwitch">
-          <button data-m="2d">2D 卡通</button><button data-m="3d">3D 小语</button><button data-m="dragon">3D 小黄龙</button>
+          <button data-m="2d">2D 小语</button><button data-m="dragon2d">2D 小黄龙</button><button data-m="3d">3D 小语</button><button data-m="dragon">3D 小黄龙</button>
         </div>
         <span class="stage-note" id="stageNote">2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准</span>
       </div>
