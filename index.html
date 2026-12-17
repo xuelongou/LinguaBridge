@@ -866,8 +866,8 @@ const stage = { renderer:null, scene:null, camera:null, controls:null, clock:nul
 
 /* 卡通形象配色：暖白肤 + 青绿卫衣 + 深灰蓝裤，五指齐全（含小指） */
 const AVATAR_COLOR = {
-  skin:0xffdcc2, skinShade:0xf5c6a6, hair:0x3a3542, hairHi:0x4b4655, hoodie:0x38b6a8, hoodieDark:0x2c9a8f,
-  pants:0x47516d, shoe:0xf8fafc, sole:0xcbd5e2, eye:0x2b3038, blush:0xffa4ad, mouth:0xc25f6a, white:0xffffff
+  skin:0xffe3ca, skinShade:0xf6c9a8, hair:0x322e3c, hairHi:0x4b4655, hoodie:0x33c6b6, hoodieDark:0x239e92,
+  pants:0x4c5673, shoe:0xf8fafc, sole:0xcbd5e2, eye:0x23262e, blush:0xff9aa4, mouth:0xbb4d58, white:0xffffff
 };
 /* 骨骼尺寸（角色身高约 1.4，单位与 three.js 世界坐标一致） */
 const BODY = {
@@ -907,8 +907,8 @@ const SIGN_POSE = [
   { t:[-0.30,1.03,0.34], p:[-1,-0.25,0.15], f:[0,1,0.20], n:[0,0,1], hand:"open",
     osc:{ side:"R", type:"wave", amp:0.26, freq:0.85 } },  { t:[-0.10,1.06,0.26], p:[-1,-0.30,0.20], f:[0.15,1,0.10], n:[0,0,-1], hand:"thumbs",
     head:[0.08,0,0], osc:null },
-  { t:[-0.03,0.86,0.31], p:[-1,0,0.15], f:[1,0,0.10], n:[0,-1,0.10], hand:"open",
-    L:{ t:[0.03,0.80,0.23], p:[1,0,0.15], f:[0,1,0.10], n:[0,0,1] }, osc:null },
+  { t:[-0.03,0.87,0.37], p:[-1,0,0.15], f:[1,0,0.10], n:[0,-1,0.10], hand:"open",
+    L:{ t:[0.03,0.80,0.22], p:[1,0,0.15], f:[0,1,0.10], n:[0,0,1] }, osc:null },
   { t:[-0.14,0.90,0.28], p:[-1,-0.20,0.15], f:[0.25,0.30,0.90], n:[-0.30,0.90,0.20], hand:"pinch",
     osc:{ side:"R", type:"rub", amp:0.25, freq:2.0 } },
   { t:[-0.17,1.22,0.21], p:[-1,0.35,0.15], f:[0.15,0.95,0.10], n:[0,0,-1], hand:"open",
@@ -922,8 +922,8 @@ const SIGN_POSE = [
   { t:[-0.07,1.07,0.24], p:[-1,-0.10,0.10], f:[0.20,0.85,-0.30], n:[0,0.40,-0.90], hand:"cup", osc:null },
   { t:[-0.07,1.09,0.25], p:[-1,0,0.10], f:[0.20,0.50,-0.80], n:[0,-0.30,0.90], hand:"cup",
     head:[-0.08,0,0], osc:null },
-  { t:[0.05,0.92,0.30], p:[-0.70,-0.70,0.30], f:[1,0.25,0.20], n:[0,0,-1], hand:"open",
-    L:{ t:[-0.05,0.90,0.23], p:[0.70,-0.70,0.30], f:[-1,0.25,0.20], n:[0,0,-1] }, osc:null },
+  { t:[0.05,0.92,0.36], p:[-0.70,-0.70,0.30], f:[1,0.25,0.20], n:[0,0,-1], hand:"open",
+    L:{ t:[-0.05,0.90,0.20], p:[0.70,-0.70,0.30], f:[-1,0.25,0.20], n:[0,0,-1] }, osc:null },
   { t:[-0.06,0.84,0.26], p:[-1,-0.30,0.20], f:[0.30,1,0.10], n:[0,0,1], hand:"fist",
     L:{ t:[0.04,0.78,0.30], p:[1,-0.40,0.20], f:[0,0.60,0.80], n:[0,0.60,0.80] }, osc:null },
   { t:[-0.24,0.88,0.28], p:[-1,-0.30,0.20], f:[0,0.40,0.90], n:[0,1,0], hand:"open",
@@ -990,14 +990,45 @@ function fingerMesh(r,len,mat){
   const m=ballM(r,mat,0.92,sy,0.90,16); m.position.y=len/2; return m;
 }
 
+/* ---------- 卡通渲染：三阶色阶（Toon）+ 法线外扩描边 ---------- */
+let TOON_GRAD=null;
+function toonGrad(){
+  if(TOON_GRAD) return TOON_GRAD;
+  /* 必须是 RGBA：着色器按 rgb 采样，只填 R 会让整体偏红 */
+  const step=[255,236,212], data=new Uint8Array(step.length*4);
+  step.forEach((v,i)=>{ data[i*4]=v; data[i*4+1]=v; data[i*4+2]=v; data[i*4+3]=255; });
+  const t=new THREE.DataTexture(data,3,1,THREE.RGBAFormat);
+  t.minFilter=THREE.NearestFilter; t.magFilter=THREE.NearestFilter;
+  t.generateMipmaps=false; t.needsUpdate=true;
+  TOON_GRAD=t; return t;
+}
+function toonMat(c){ return new THREE.MeshToonMaterial({color:c, gradientMap:toonGrad()}); }
+/* 沿法线外扩一圈翻转法线的深色壳，做出手绘描边的效果 */
+function addOutline(root, skipMats, width){
+  const outlineMat=new THREE.MeshBasicMaterial({color:0x3b3542, side:THREE.BackSide});
+  const w=(width===undefined)?0.0034:width;
+  root.traverse(o=>{
+    if(!o.isMesh||!o.geometry||o.userData.outline||o.userData.noOutline) return;
+    if(skipMats && skipMats.indexOf(o.material)>=0) return;
+    const n0=o.geometry.attributes.normal; if(!n0) return;
+    const g=o.geometry.clone(), p=g.attributes.position, n=g.attributes.normal;
+    for(let i=0;i<p.count;i++){
+      p.setXYZ(i, p.getX(i)+n.getX(i)*w, p.getY(i)+n.getY(i)*w, p.getZ(i)+n.getZ(i)*w);
+    }
+    const m=new THREE.Mesh(g, outlineMat);
+    m.userData.outline=true; m.castShadow=false; m.receiveShadow=false;
+    o.add(m);
+  });
+}
+
 /* ---------- 程序化卡通形象「小语」：鹅蛋脸 + 呆毛 + 连帽衫，五指齐全（含小指） ---------- */
 function buildAvatar(){
   const C=AVATAR_COLOR;
-  /* 用 Standard 材质（逐像素光照），球面不会出现 Lambert 的明暗色带 */
-  const std=(c,ex)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.86,metalness:0}, ex||{}));
+  /* Toon 材质：三阶色阶，硬阴影块，一眼是"卡通"而不是"塑料公仔" */
+  const std=(c)=>toonMat(c);
   const skin=std(C.skin), skinD=std(C.skinShade), hair=std(C.hair), hood=std(C.hoodie), hoodD=std(C.hoodieDark),
-        pants=std(C.pants), shoe=std(C.shoe), sole=std(C.sole), eyeM=std(C.eye,{roughness:0.25}),
-        white=std(C.white,{roughness:0.22}), blush=std(C.blush,{roughness:0.95}), mouthM=std(C.mouth);
+        pants=std(C.pants), shoe=std(C.shoe), sole=std(C.sole), eyeM=std(C.eye),
+        white=std(C.white), blush=std(C.blush), mouthM=std(C.mouth), hi=std(C.white);
   const root=new THREE.Group();
   const bones={}, hand={R:{f:[],t:[]}, L:{f:[],t:[]}}, face={eyes:[], mouth:null};
 
@@ -1005,10 +1036,10 @@ function buildAvatar(){
   const hips=jt(root,0,BODY.hipY,0);
   const pelvis=ballM(0.076,pants,1.06,0.74,0.94,30); pelvis.position.y=-0.070; hips.add(pelvis);
   [["R",-1],["L",1]].forEach(([s,sg])=>{
-    const hip=jt(hips, sg*0.060, -0.052, 0);
-    const thigh=limbM(0.061,0.052,0.252,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
+    const hip=jt(hips, sg*0.062, -0.052, 0);
+    const thigh=limbM(0.067,0.057,0.252,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
     const knee=jt(hip,0,-0.250,0);
-    const shin=limbM(0.0515,0.035,0.250,pants); shin.rotation.x=Math.PI; knee.add(shin);
+    const shin=limbM(0.057,0.038,0.250,pants); shin.rotation.x=Math.PI; knee.add(shin);
     const ankle=jt(knee,0,-0.252,0.004);
     const boot=ballM(0.058,shoe,1.02,0.72,1.80,26); boot.position.set(0,-0.030,0.044); ankle.add(boot);
     const toeCap=ballM(0.050,shoe,0.98,0.62,1.15,24); toeCap.position.set(0,-0.042,0.098); ankle.add(toeCap);
@@ -1019,8 +1050,8 @@ function buildAvatar(){
   /* ---- 躯干：卫衣做成肩宽腰窄下摆微张的剖面，加下摆收边、口袋、抽绳、帽子 ---- */
   const torso=jt(hips,BODY.torsoY,0,0);
   torso.add(latheM([
-    [0.082,-0.072],[0.110,-0.052],[0.118,-0.024],[0.120,0.028],[0.116,0.088],
-    [0.120,0.150],[0.124,0.208],[0.118,0.250],[0.100,0.286],[0.074,0.302],[0.046,0.310]
+    [0.086,-0.072],[0.115,-0.052],[0.123,-0.024],[0.125,0.028],[0.121,0.088],
+    [0.125,0.150],[0.129,0.208],[0.122,0.250],[0.103,0.286],[0.076,0.302],[0.047,0.310]
   ], hood, 36));
   [-0.026,0.026].forEach((x,i)=>{
     const str=new THREE.Mesh(new THREE.CylinderGeometry(0.0042,0.0042,0.070,8), white);
@@ -1036,51 +1067,45 @@ function buildAvatar(){
 
   /* ---- 脖子 + 头（chibi 大头，脸有下巴弧度） ---- */
   const neck=jt(torso,0,0.292,0);
-  neck.add(limbM(0.050,0.047,0.090,skin));
-  const head=jt(neck,0,0.072,0);
+  neck.add(limbM(0.046,0.044,0.056,skinD));
+  const head=jt(neck,0,0.048,0);
+  head.scale.setScalar(1.16);              /* 卡通比例：大头娃娃 */
   const HR=0.158;
-  const skull=headM(HR,skin); skull.position.y=0.142; skull.scale.set(1.03,1.02,0.99); head.add(skull);
-  [-1,1].forEach(sg=>{ const ear=ballM(0.021,skin,0.55,1.0,0.78); ear.position.set(sg*0.155,0.132,-0.004); head.add(ear); });
+  const skull=headM(HR,skin); skull.position.y=0.142; skull.scale.set(1.05,1.02,1.00); head.add(skull);
+  [-1,1].forEach(sg=>{ const ear=ballM(0.024,skin,0.62,1.0,0.86); ear.position.set(sg*0.156,0.130,-0.004); ear.userData.noOutline=true; head.add(ear); });
 
   /* 头发：一层贴头皮的壳（前高后低的发际线）+ 五撮刘海 + 两侧鬓发 + 呆毛 */
-  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(HR*1.045,40,26,0,Math.PI*2,0,Math.PI*0.47), hair);
+  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(HR*1.075,40,26,0,Math.PI*2,0,Math.PI*0.47), hair);
   hairCap.position.y=0.142; hairCap.rotation.x=-0.24; hairCap.castShadow=true; head.add(hairCap);
-  const fringe=ballM(0.098,hair,1.26,0.32,0.60,26); fringe.position.set(0,0.199,0.082); head.add(fringe);
-  /* 刘海边缘两三撮小碎发，破掉"帽子边"的直线感 */
-  [[-0.074,0.172,0.108,0.026,0.30],[0.000,0.166,0.118,0.028,-0.05],[0.076,0.172,0.108,0.026,-0.30]].forEach(([x,y,z,r,rz])=>{
-    const b=ballM(r,hair,0.95,1.15,0.55,16); b.position.set(x,y,z); b.rotation.z=rz; head.add(b);
-  });
-  [-1,1].forEach(sg=>{
-    const lock=ballM(0.040,hair,0.46,1.05,0.58,20); lock.position.set(sg*0.148,0.158,0.030); lock.rotation.z=sg*0.10; head.add(lock);
-    const lockTip=ballM(0.021,hair,0.44,0.72,0.50,16); lockTip.position.set(sg*0.152,0.110,0.038); head.add(lockTip);
-  });
-  const ahoge=ballM(0.024,hair,0.30,1.15,0.30,16); ahoge.position.set(0.010,0.300,0.004); ahoge.rotation.z=-0.52; head.add(ahoge);
-  const ahogeTip=ballM(0.012,hair,0.62,0.95,0.62,12); ahogeTip.position.set(0.032,0.328,0.004); head.add(ahogeTip);
+  const fringe=ballM(0.098,hair,1.34,0.34,0.62,26); fringe.position.set(0,0.196,0.082); fringe.userData.noOutline=true; head.add(fringe);
+  const ahoge=ballM(0.024,hair,0.30,1.15,0.30,16); ahoge.position.set(0.010,0.300,0.004); ahoge.rotation.z=-0.52; ahoge.userData.noOutline=true; head.add(ahoge);
+  const ahogeTip=ballM(0.012,hair,0.62,0.95,0.62,12); ahogeTip.position.set(0.032,0.328,0.004); ahogeTip.userData.noOutline=true; head.add(ahogeTip);
 
-  /* 五官：大眼 + 双高光 + 眉毛 + 腮红 + 小鼻子 + 微笑 */
-  [-0.058,0.058].forEach(x=>{
-    const eg=jt(head,x,0.150,0.132);
-    eg.add(ballM(0.029,eyeM,0.86,1.18,0.52,26));
-    const h1=ballM(0.0096,white,1,1,1,14); h1.position.set(-0.0068,0.0102,0.0170); eg.add(h1);
-    const h2=ballM(0.0050,white,1,1,1,12); h2.position.set( 0.0082,-0.0086,0.0160); eg.add(h2);
+  /* 五官：卡通大眼（白眼白 + 深色瞳 + 双高光）+ 腮红 + 小鼻子 + 微笑 */
+  [-0.062,0.062].forEach(x=>{
+    const eg=jt(head,x,0.142,0.134);
+    eg.add(ballM(0.034,white,0.94,1.12,0.46,26));                       /* 眼白 */
+    const iris=ballM(0.027,eyeM,0.94,1.06,0.30,24); iris.position.z=0.010; eg.add(iris);   /* 瞳孔 */
+    const h1=ballM(0.0110,hi,1,1,1,14); h1.position.set(-0.0082,0.0118,0.0204); eg.add(h1);
+    const h2=ballM(0.0056,hi,1,1,1,12); h2.position.set( 0.0092,-0.0096,0.0192); eg.add(h2);
     face.eyes.push(eg);
-    const bl=ballM(0.021,blush,1.05,0.50,0.26,16); bl.position.set(x*1.60,0.114,0.130); head.add(bl);
+    const bl=ballM(0.023,blush,1.10,0.50,0.26,16); bl.position.set(x*1.58,0.110,0.126); head.add(bl);
   });
-  const nose=ballM(0.0085,skinD,1.05,0.72,0.60,14); nose.position.set(0,0.130,0.152); head.add(nose);
-  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.0185,0.0052,10,20,Math.PI), mouthM);
-  smile.position.set(0,0.116,0.146); smile.rotation.z=Math.PI; smile.rotation.x=-0.16; head.add(smile);
+  const nose=ballM(0.0082,skinD,1.05,0.72,0.60,14); nose.position.set(0,0.126,0.152); head.add(nose);
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.0190,0.0032,10,24,Math.PI*0.86), mouthM);
+  smile.position.set(0,0.112,0.149); smile.rotation.z=Math.PI*0.93; smile.rotation.x=-0.16; head.add(smile);
   face.mouth=smile;
 
   /* ---- 双臂：上臂(袖，收口) → 肘球 → 前臂(肤，向腕收细) → 掌 → 四指 3 段 + 拇指 2 段 ---- */
   [["R",-1],["L",1]].forEach(([s,sg])=>{
-    const shoulder=jt(torso, sg*0.116, BODY.shoulderY-0.004, 0);
-    shoulder.add(ballM(0.046,hood,1,1,1,24));
+    const shoulder=jt(torso, sg*0.120, BODY.shoulderY-0.004, 0);
+    shoulder.add(ballM(0.048,hood,1,1,1,24));
     const upper=jt(shoulder,0,0,0);
-    upper.add(limbM(0.047,0.040,BODY.upper,hood,24));
-    const cuffRing=new THREE.Mesh(new THREE.TorusGeometry(0.0398,0.0070,10,20), hoodD);
+    upper.add(limbM(0.050,0.043,BODY.upper,hood,24));
+    const cuffRing=new THREE.Mesh(new THREE.TorusGeometry(0.0428,0.0072,10,20), hoodD);
     cuffRing.rotation.x=Math.PI/2; cuffRing.position.y=BODY.upper-0.018; upper.add(cuffRing);
     const fore=jt(upper,0,BODY.upper,0);
-    fore.add(limbM(0.038,0.030,BODY.fore+0.006,skin,24));
+    fore.add(limbM(0.043,0.032,BODY.fore+0.006,skin,24));
     const palm=jt(fore,0,BODY.fore,0);
     const palmMesh=ballM(0.039,skin,1.22,0.98,0.44,28); palmMesh.position.y=0.028; palm.add(palmMesh);
     const thenar=ballM(0.021,skin,1,1.30,0.80,18); thenar.position.set(sg*0.022,0.010,0.004); thenar.rotation.z=sg*-0.50; palm.add(thenar);
@@ -1110,6 +1135,9 @@ function buildAvatar(){
     bones["upper"+s]=upper; bones["fore"+s]=fore; bones["palm"+s]=palm;
   });
   bones.head=head; bones.torso=torso; bones.neck=neck; bones.hips=hips;
+
+  /* 卡通描边：腮红、嘴、高光不描，其余部件沿法线外扩一层深色壳 */
+  addOutline(root, [blush, mouthM, hi], 0.0028);
 
   /* 记录初始姿态，供每帧重置 */
   const all=[];
@@ -1215,23 +1243,23 @@ function initStage3d(){
     stage.scene=new THREE.Scene();
     stage.scene.background=new THREE.Color(0xeef4f3);
     stage.camera=new THREE.PerspectiveCamera(40,w/h,.1,100);
-    stage.camera.position.set(0,0.86,1.98);
+    stage.camera.position.set(0,0.84,2.22);
     stage.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
     stage.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     stage.renderer.setSize(w,h);
     stage.renderer.setClearColor(0xeef4f3,1);
     stage.renderer.shadowMap.enabled=true;
     host.appendChild(stage.renderer.domElement);
-    stage.scene.add(new THREE.AmbientLight(0xffffff,.34));
-    stage.scene.add(new THREE.HemisphereLight(0xfdfdff,0xd6e4e1,.30));
-    const key=new THREE.DirectionalLight(0xffffff,.90); key.position.set(1.6,3.4,2.8); key.castShadow=true;
+    stage.scene.add(new THREE.AmbientLight(0xffffff,.30));
+    stage.scene.add(new THREE.HemisphereLight(0xfdfdff,0xd6e4e1,.10));
+    const key=new THREE.DirectionalLight(0xffffff,.60); key.position.set(1.6,3.4,2.8); key.castShadow=true;
     key.shadow.mapSize.set(1024,1024); stage.scene.add(key);
-    const fill=new THREE.DirectionalLight(0xdfeefc,.30); fill.position.set(-2.2,1.8,-1.6); stage.scene.add(fill);
-    const rim=new THREE.DirectionalLight(0xffe9d7,.22); rim.position.set(0,1.2,-3); stage.scene.add(rim);
+    const fill=new THREE.DirectionalLight(0xdfeefc,.08); fill.position.set(-2.2,1.8,-1.6); stage.scene.add(fill);
+    const rim=new THREE.DirectionalLight(0xffe9d7,.06); rim.position.set(0,1.2,-3); stage.scene.add(rim);
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20), new THREE.ShadowMaterial({opacity:.13}));
     ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; stage.scene.add(ground);
     stage.controls=new THREE.OrbitControls(stage.camera, stage.renderer.domElement);
-    stage.controls.target.set(0,0.78,0); stage.controls.enablePan=false;
+    stage.controls.target.set(0,0.76,0); stage.controls.enablePan=false;
     stage.controls.minDistance=1.4; stage.controls.maxDistance=5;
     stage.controls.autoRotate=false; stage.controls.autoRotateSpeed=1.2;
     stage.clock=new THREE.Clock();
