@@ -25,6 +25,8 @@
 
 ![手语页](docs/images/sign.png)
 
+![14 个词的 2D 姿态对照](docs/images/sign-poses-2d.jpg)
+
 **④ 自检页：26 条断言，现场出通过率**
 
 ![自检页](docs/images/test.png)
