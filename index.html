@@ -1870,7 +1870,7 @@ function runSelfTest(){
   T("手语","文字→手语词桥接：多少钱",()=> findSignByText("多少钱")>=0 ? true : "未匹配");
   T("手语","文字→手语词桥接：不知道",()=> findSignByText("不知道")>=0 ? true : "未匹配");
   T("3D","手部结构：4 指 ×3 段 + 拇指 2 段（含小指）",()=> (BODY.finger.length===4 && BODY.finger.every(f=>f.length===3) && BODY.thumb.length===2) ? true : "结构不全");
-  T("3D","形象配色齐全（肤色/卫衣/发色/腮红）",()=> (AVATAR_COLOR.skin&&AVATAR_COLOR.hoodie&&AVATAR_COLOR.hair&&AVATAR_COLOR.blush) ? true : "缺色值");
+  T("3D","骨骼配色齐全（骨段 / 关节 / 手部）",()=> (AVATAR_COLOR.skin&&AVATAR_COLOR.hoodie&&AVATAR_COLOR.hair&&AVATAR_COLOR.blush) ? true : "缺色值");
   T("3D","关节组 ≥ 20 个（现场建模计数）",()=>{
     let n=(stage.ready&&stage.bones)?stage.bones.length:0;
     if(!n){ try{ const av=buildAvatar(); n=av.all.length; }catch(err){ return "建模失败："+err.message; } }
