@@ -861,11 +861,11 @@ function stopAutoDemo(){ if(demo.timer){clearInterval(demo.timer); demo.timer=nu
 function toggleAutoDemo(){ demo.playing ? pauseAutoDemo() : resumeAutoDemo(); }
 function syncDemoBtn(){ const b=$("#demoToggle"); if(!b) return; b.textContent=demo.playing?"⏸ 暂停":"▶ 自动演示"; }
 
-/* ================= 3D 演示舞台（离线 three.js + 程序化卡通形象） =================
- * 说明：模型是用 three.js 现场搭出来的卡通小人「小语」（大头、圆润四肢、五个手指含小指），
- * 不依赖任何外部模型文件。本模块按 14 个手语词的平面示意图摆骨骼姿态：
- * 手臂两骨 IK 定手位 → 掌心法线定手腕朝向 → 四指各 3 段 + 拇指 2 段定手型。
- * 标准手型仍以页面 SVG 示意图为准，3D 是可交互的近似示意。
+/* ================= 3D 演示舞台（离线 three.js + 程序化骨骼示意） =================
+ * 说明：3D 通道不画"人物角色"，只画一条干净的骨骼示意：青色球 = 关节点，
+ * 灰蓝管 = 上臂 / 躯干 / 腿，近白管 = 前臂与手，半透明头壳 + 朝向锥表示面朝方向。
+ * 骨长与 BODY 完全一致，手臂两骨 IK 定手位 → 掌心法线定手腕朝向 → 四指 3 段 + 拇指 2 段定手型。
+ * 标准手型仍以页面 SVG 示意图为准，3D 是同一张姿态表的骨骼可视化。
  */
 const stage = { renderer:null, scene:null, camera:null, controls:null, clock:null, raf:0, ready:false, bones:[], map:{}, L:{}, model:null, face:null, baseY:0, signIdx:0, signT0:0 };
 
@@ -1153,6 +1153,101 @@ function buildAvatar(){
   /* 软陶风格不描边：体积靠柔光和材质出，线条感交给页面本身的 UI */
 
   /* 记录初始姿态，供每帧重置 */
+  const all=[];
+  root.traverse(o=>{ if(o.isGroup){ o.userData.q0=o.quaternion.clone(); all.push(o); } });
+  return { root, bones, hand, all, face };
+}
+
+/* ---------- 3D 骨骼示意：不追"角色好不好看"，只做干净的关节骨骼视图 ----------
+ * 关节 = 青色发光球，骨段 = 灰蓝细管，手 = 近白细管 + 扁平掌。
+ * 骨长与 BODY 完全一致（上臂 0.165 / 前臂 0.145），所以 IK 目标点与手位和 2D 通道对得上。
+ */
+function buildRig(){
+  const boneMat = new THREE.MeshStandardMaterial({color:0x93a9b5, roughness:0.42, metalness:0.20});
+  const boneDk  = new THREE.MeshStandardMaterial({color:0x5d7280, roughness:0.46, metalness:0.22});
+  const handMat = new THREE.MeshStandardMaterial({color:0xe7eff2, roughness:0.36, metalness:0.12});
+  const jointMat= new THREE.MeshStandardMaterial({color:0x1fc8b6, emissive:0x0b6b62, emissiveIntensity:0.62, roughness:0.26, metalness:0.26});
+  const headMat = new THREE.MeshStandardMaterial({color:0x8fb9bd, transparent:true, opacity:0.14, roughness:0.14, metalness:0.0, depthWrite:false});
+  const wireMat = new THREE.MeshBasicMaterial({color:0x7ba7ae, wireframe:true, transparent:true, opacity:0.20});
+
+  const root=new THREE.Group();
+  const bones={}, hand={R:{f:[],t:[]}, L:{f:[],t:[]}}, face={eyes:[],mouth:null};
+
+  /* ---- 落地圆环：给地面一个参照，不抢戏 ---- */
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.185,0.198,48),
+    new THREE.MeshBasicMaterial({color:0x1fc8b6, transparent:true, opacity:0.26, side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2; root.add(ring);
+
+  /* ---- 髋 + 双腿（腿长按"脚底刚好落在圆环上"反算，不靠鞋底遮浮空） ---- */
+  const hips=jt(root,0,BODY.hipY,0);
+  const pelvis=ballM(0.050,boneDk,1.12,0.64,0.86,24); pelvis.position.y=-0.030; hips.add(pelvis);
+  [["R",-1],["L",1]].forEach(([s,sg])=>{
+    const hip=jt(hips, sg*0.052, -0.040, 0);
+    hip.add(ballM(0.023,jointMat,1,1,1,18));
+    const leg=limbM(0.023,0.017,0.362,boneMat,18); leg.rotation.x=Math.PI; hip.add(leg);
+    const ankle=jt(hip,0,-0.362,0.004);
+    ankle.add(ballM(0.017,jointMat,1,1,1,16));
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(0.048,0.026,0.100), handMat);
+    foot.position.set(0,-0.014,0.030); foot.castShadow=true; ankle.add(foot);
+    const knee=ballM(0.019,jointMat,1,1,1,14); knee.position.y=-0.181; hip.add(knee);
+  });
+
+  /* ---- 脊柱 + 锁骨横杆 ---- */
+  const torso=jt(hips,BODY.torsoY,0,0);
+  const spine=capMesh(0.026,0.216,boneMat,20); spine.position.y=-0.020; torso.add(spine);
+  const clav=new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.009,0.196,10), boneMat);
+  clav.rotation.z=Math.PI/2; clav.position.y=BODY.shoulderY-0.014; clav.castShadow=true; torso.add(clav);
+  const clavJ=ballM(0.016,jointMat,1,1,1,16); clavJ.position.y=BODY.shoulderY-0.014; torso.add(clavJ);
+
+  /* ---- 脖子 + 头（半透明头壳 + 稀疏网格 + 朝向锥，别做成一团线球） ---- */
+  const neck=jt(torso,0,0.192,0);
+  neck.add(limbM(0.017,0.016,0.032,boneMat,14));
+  const head=jt(neck,0,0.022,0);
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(0.104,30,22), headMat);
+  skull.position.y=0.098; skull.scale.set(0.96,1.04,1.00); skull.castShadow=false; head.add(skull);
+  const skullWire=new THREE.Mesh(new THREE.SphereGeometry(0.105,12,8), wireMat);
+  skullWire.position.y=0.098; skullWire.scale.set(0.96,1.04,1.00); head.add(skullWire);
+  const face3=new THREE.Mesh(new THREE.ConeGeometry(0.013,0.030,14), jointMat);
+  face3.rotation.x=Math.PI/2; face3.position.set(0,0.098,0.112); face3.castShadow=true; head.add(face3);
+
+  /* ---- 双臂：肩球 → 上臂管 → 肘球 → 前臂管 → 腕球 → 扁平掌 + 五指 ---- */
+  [["R",-1],["L",1]].forEach(([s,sg])=>{
+    const shoulder=jt(torso, sg*0.092, BODY.shoulderY-0.014, 0);
+    shoulder.add(ballM(0.025,jointMat,1,1,1,18));
+    const upper=jt(shoulder,0,0,0);
+    upper.add(limbM(0.025,0.020,BODY.upper,boneMat,20));
+    const fore=jt(upper,0,BODY.upper,0);
+    fore.add(ballM(0.020,jointMat,1,1,1,16));
+    fore.add(limbM(0.019,0.015,BODY.fore,handMat,18));
+    const palm=jt(fore,0,BODY.fore,0);
+    palm.add(ballM(0.017,jointMat,1,1,1,16));
+    const palmMesh=ballM(0.029,handMat,1.00,1.28,0.48,24);
+    palmMesh.position.y=0.033; palm.add(palmMesh);
+
+    const xs=[-0.0192,-0.0065,0.0065,0.0190];
+    const y0=[0.041,0.045,0.041,0.036];
+    for(let i=0;i<4;i++){
+      let g=jt(palm,xs[i],y0[i],0);
+      g.rotation.z=(i-1.5)*0.05*sg;
+      const segs=[];
+      for(let k=0;k<3;k++){
+        const len=BODY.finger[i][k], r=0.0064*(1-k*0.07);
+        segs.push(g); g.add(segM(r,r*0.92,len*1.02,handMat,k===2,12));
+        if(k<2) g=jt(g,0,len,0);
+      }
+      hand[s].f.push(segs);
+    }
+    const th=jt(palm, sg*0.020, 0.002, 0.005);
+    th.rotation.z=sg*-0.80; th.rotation.x=0.22;
+    th.add(segM(0.0088,0.0080,0.036,handMat,false,12));
+    const th2=jt(th,0,0.034,0);
+    th2.add(segM(0.0078,0.0070,0.026,handMat,true,12));
+    hand[s].t=[th,th2];
+
+    bones["upper"+s]=upper; bones["fore"+s]=fore; bones["palm"+s]=palm;
+  });
+  bones.head=head; bones.torso=torso; bones.neck=neck; bones.hips=hips;
+
   const all=[];
   root.traverse(o=>{ if(o.isGroup){ o.userData.q0=o.quaternion.clone(); all.push(o); } });
   return { root, bones, hand, all, face };
@@ -1498,9 +1593,9 @@ function initStage(){
     b.onclick=()=>{ if(b.dataset.m===state.avatarMode) return; state.avatarMode=b.dataset.m; stopStage(); initStage(); };
   });
   const tag=$("#stageTag"), note=$("#stageNote");
-  if(tag) tag.textContent = mode==="3d" ? "3D 卡通形象「小语」（拖拽可旋转查看）" : "2D 卡通形象「小语」";
+  if(tag) tag.textContent = mode==="3d" ? "3D 骨骼示意（拖拽可旋转查看）" : "2D 卡通形象「小语」";
   if(note) note.textContent = mode==="3d"
-    ? "三维形象按示意图摆骨骼姿态，细节手型以右侧示意图为准"
+    ? "青球 = 关节点，管 = 骨段，头壳上的锥指脸朝向；与 2D 共用同一张姿态表"
     : "2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准";
   if(mode==="3d") initStage3d(); else initAvatar2d();
 }
@@ -1535,7 +1630,7 @@ function initStage3d(){
     stage.controls.autoRotate=false; stage.controls.autoRotateSpeed=1.2;
     stage.clock=new THREE.Clock();
 
-    const av=buildAvatar();
+    const av=buildRig();
     stage.scene.add(av.root);
     stage.model=av.root;
     stage.map=av.bones;
