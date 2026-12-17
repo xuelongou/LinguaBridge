@@ -862,17 +862,17 @@ function syncDemoBtn(){ const b=$("#demoToggle"); if(!b) return; b.textContent=d
  * 手臂两骨 IK 定手位 → 掌心法线定手腕朝向 → 四指各 3 段 + 拇指 2 段定手型。
  * 标准手型仍以页面 SVG 示意图为准，3D 是可交互的近似示意。
  */
-const stage = { renderer:null, scene:null, camera:null, controls:null, clock:null, raf:0, ready:false, bones:[], map:{}, L:{}, model:null, baseY:0, signIdx:0, signT0:0 };
+const stage = { renderer:null, scene:null, camera:null, controls:null, clock:null, raf:0, ready:false, bones:[], map:{}, L:{}, model:null, face:null, baseY:0, signIdx:0, signT0:0 };
 
-/* 卡通形象配色：大头圆手圆脚，五个手指齐全（含小指），比机器人更容易看懂手型 */
+/* 卡通形象配色：暖白肤 + 青绿卫衣 + 深灰蓝裤，五指齐全（含小指） */
 const AVATAR_COLOR = {
-  skin:0xffd8bb, skinDark:0xf3c6a3, hair:0x35323c, hoodie:0x2aa79b, hoodieDark:0x228f85,
-  pants:0x3b4661, shoe:0xf2f5f7, eye:0x2b3038, blush:0xff9ea6, mouth:0xbe5560, white:0xffffff, sleeve:0x2aa79b
+  skin:0xffdcc2, skinShade:0xf5c6a6, hair:0x3a3542, hairHi:0x4b4655, hoodie:0x38b6a8, hoodieDark:0x2c9a8f,
+  pants:0x47516d, shoe:0xf8fafc, sole:0xcbd5e2, eye:0x2b3038, blush:0xffa4ad, mouth:0xc25f6a, white:0xffffff
 };
 /* 骨骼尺寸（角色身高约 1.4，单位与 three.js 世界坐标一致） */
 const BODY = {
   hipY:0.66, torsoY:0.06, shoulderX:0.152, shoulderY:0.255,
-  upper:0.255, fore:0.245, palmLen:0.085, palmW:0.088,
+  upper:0.228, fore:0.216, palmLen:0.085, palmW:0.088,
   finger:[[0.034,0.030,0.026],[0.036,0.032,0.028],[0.034,0.030,0.026],[0.030,0.026,0.023]],
   fingerR:[0.0092,0.0089,0.0084,0.0077], thumb:[0.030,0.024]
 };
@@ -934,103 +934,176 @@ function stageFallback(host, msg){ if(host) host.innerHTML=`<div class="stage-fa
 
 const bG=(k)=>stage.map[k];
 
-/* ---------- 造型基础件：胶囊肢体 / 关节 / 球 ---------- */
+/* ---------- 造型基础件：旋转成型（Lathe）/ 关节组 / 球 / 锥形肢体 ---------- */
+function latheM(profile, mat, seg){
+  const pts=profile.map(p=>new THREE.Vector2(Math.max(0.0006,p[0]), p[1]));
+  const m=new THREE.Mesh(new THREE.LatheGeometry(pts,seg||30), mat);
+  m.castShadow=true; return m;
+}
+/* 上下两端都是半球、中段可收放的胶囊（用于躯干、四肢，比直筒胶囊自然） */
 function capMesh(r,len,mat,seg){
-  const pts=[], cap=7, n=seg||16;
-  for(let i=0;i<=cap;i++){ const a=-Math.PI/2+(i/cap)*(Math.PI/2); pts.push(new THREE.Vector2(Math.max(0.0004,Math.cos(a)*r), r+Math.sin(a)*r)); }
-  for(let i=0;i<=cap;i++){ const a=(i/cap)*(Math.PI/2); pts.push(new THREE.Vector2(Math.max(0.0004,Math.cos(a)*r), Math.max(0,len-r)+Math.sin(a)*r)); }
-  const m=new THREE.Mesh(new THREE.LatheGeometry(pts,n), mat); m.castShadow=true; return m;
+  const cap=7, n=seg||20, pts=[];
+  for(let i=0;i<=cap;i++){ const a=-Math.PI/2+(i/cap)*(Math.PI/2); pts.push([Math.max(0.0006,Math.cos(a)*r), r+Math.sin(a)*r]); }
+  for(let i=0;i<=cap;i++){ const a=(i/cap)*(Math.PI/2); pts.push([Math.max(0.0006,Math.cos(a)*r), Math.max(0,len-r)+Math.sin(a)*r]); }
+  return latheM(pts,mat,n);
+}
+/* 锥形肢体：起点半径 rb、末端半径 rt，沿 +Y 生长，长度 len（两端半球） */
+function limbM(rb,rt,len,mat,seg){
+  const cap=6,n=seg||24,pts=[];
+  for(let i=0;i<=cap;i++){ const a=-Math.PI/2+(i/cap)*(Math.PI/2); pts.push([Math.max(0.0006,Math.cos(a)*rb), rb+Math.sin(a)*rb]); }
+  const mid=7;
+  for(let i=1;i<=mid;i++){ const k=i/mid; pts.push([rb+(rt-rb)*k, rb+(len-rb-rt)*k]); }
+  for(let i=0;i<=cap;i++){ const a=(i/cap)*(Math.PI/2); pts.push([Math.max(0.0006,Math.cos(a)*rt), (len-rt)+Math.sin(a)*rt]); }
+  return latheM(pts,mat,n);
 }
 function jt(parent,x,y,z){ const g=new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g; }
 function ballM(r,mat,sx,sy,sz,seg){
-  const m=new THREE.Mesh(new THREE.SphereGeometry(r,seg||20,(seg||20)*0.6|0), mat);
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,seg||26,Math.max(8,(seg||26)*0.7|0)), mat);
   m.scale.set(sx||1,sy||1,sz||1); m.castShadow=true; return m;
 }
-/* 指节：用略微重叠的椭球体，关节处自然连成一根手指（不会出现断开的小球） */
+/* 头：球体下半部收一点做成有小下巴的鹅蛋脸，比纯圆球耐看 */
+function headM(r,mat){
+  const g=new THREE.SphereGeometry(r,40,28), p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    if(y<0){ const k=1-0.24*Math.pow(Math.min(1,-y/r),1.6); p.setX(i,x*k); p.setZ(i,z*k); }
+  }
+  g.computeVertexNormals();
+  const m=new THREE.Mesh(g,mat); m.castShadow=true; return m;
+}
+/* 指节：直筒段（末节圆头）。相邻节几乎齐平，弯起来是关节而不是一串珠子 */
+function segM(rb,rt,len,mat,roundTip,seg){
+  const pts=[[0.0006,0],[rb*0.96,0],[rb,0.0015]], n=4;
+  const yEnd=roundTip?len-rt:len;
+  for(let i=1;i<=n;i++){ const k=i/n; pts.push([rb+(rt-rb)*k, 0.0015+(yEnd-0.0015)*k]); }
+  if(roundTip){
+    const cap=5;
+    for(let i=1;i<=cap;i++){ const a=(i/cap)*(Math.PI/2); pts.push([Math.max(0.0006,Math.cos(a)*rt), yEnd+Math.sin(a)*rt]); }
+  }else{
+    pts.push([rt*0.96,len+0.0015],[0.0006,len+0.0015]);
+  }
+  return latheM(pts,mat,seg||14);
+}
+/* 指节（椭球版，保留给需要圆润关节的场合） */
 function fingerMesh(r,len,mat){
   const sy=(len/(2*r))*1.18;
-  const m=ballM(r,mat,0.92,sy,0.90,14); m.position.y=len/2; return m;
+  const m=ballM(r,mat,0.92,sy,0.90,16); m.position.y=len/2; return m;
 }
 
-/* ---------- 程序化卡通形象「小语」：大头、圆四肢、五个手指（含小指） ---------- */
+/* ---------- 程序化卡通形象「小语」：鹅蛋脸 + 呆毛 + 连帽衫，五指齐全（含小指） ---------- */
 function buildAvatar(){
   const C=AVATAR_COLOR;
-  const mat=c=>new THREE.MeshLambertMaterial({color:c});
-  const skin=mat(C.skin), hoodie=mat(C.hoodie), hoodieD=mat(C.hoodieDark), pants=mat(C.pants),
-        shoe=mat(C.shoe), hair=mat(C.hair), eyeM=mat(C.eye), white=mat(C.white),
-        blush=mat(C.blush), mouthM=mat(C.mouth);
+  /* 用 Standard 材质（逐像素光照），球面不会出现 Lambert 的明暗色带 */
+  const std=(c,ex)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.86,metalness:0}, ex||{}));
+  const skin=std(C.skin), skinD=std(C.skinShade), hair=std(C.hair), hood=std(C.hoodie), hoodD=std(C.hoodieDark),
+        pants=std(C.pants), shoe=std(C.shoe), sole=std(C.sole), eyeM=std(C.eye,{roughness:0.25}),
+        white=std(C.white,{roughness:0.22}), blush=std(C.blush,{roughness:0.95}), mouthM=std(C.mouth);
   const root=new THREE.Group();
-  const bones={}, hand={R:{f:[],t:[]}, L:{f:[],t:[]}};
+  const bones={}, hand={R:{f:[],t:[]}, L:{f:[],t:[]}}, face={eyes:[], mouth:null};
 
-  /* 髋 + 双腿（胶囊沿 -Y 生长） */
+  /* ---- 髋 + 双腿：大腿小腿都做收放，膝盖用小圆球补形 ---- */
   const hips=jt(root,0,BODY.hipY,0);
-  const pelvis=ballM(0.124,pants,1.02,0.64,0.94); pelvis.position.y=-0.035; hips.add(pelvis);
+  const pelvis=ballM(0.076,pants,1.06,0.74,0.94,30); pelvis.position.y=-0.070; hips.add(pelvis);
   [["R",-1],["L",1]].forEach(([s,sg])=>{
-    const hip=jt(hips, sg*0.060, -0.050, 0);
-    const thigh=capMesh(0.058,0.250,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
+    const hip=jt(hips, sg*0.060, -0.052, 0);
+    const thigh=limbM(0.061,0.052,0.252,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
     const knee=jt(hip,0,-0.250,0);
-    const shin=capMesh(0.050,0.252,pants); shin.rotation.x=Math.PI; knee.add(shin);
-    const ankle=jt(knee,0,-0.252,0.004);
-    const boot=ballM(0.064,shoe,1.06,0.62,1.70); boot.position.set(0,-0.028,0.032); ankle.add(boot);
-    const sole=ballM(0.062,shoe,1.02,0.30,1.62); sole.position.set(0,-0.060,0.030); ankle.add(sole);
+    knee.add(ballM(0.0505,pants,1.0,1.0,1.0,22));
+    const shin=limbM(0.051,0.035,0.250,pants); shin.rotation.x=Math.PI; knee.add(shin);
+    const ankle=jt(knee,0,-0.250,0.004);
+    const boot=ballM(0.056,shoe,1.06,0.68,1.55,26); boot.position.set(0,-0.024,0.030); ankle.add(boot);
+    const toe=ballM(0.048,shoe,1.04,0.64,1.30,24); toe.position.set(0,-0.028,0.062); ankle.add(toe);
+    const pad=ballM(0.054,sole,1.06,0.30,1.56,24); pad.position.set(0,-0.054,0.032); ankle.add(pad);
   });
 
-  /* 躯干（连帽衫） */
+  /* ---- 躯干：卫衣做成肩宽腰窄下摆微张的剖面，加下摆收边、口袋、抽绳、帽子 ---- */
   const torso=jt(hips,BODY.torsoY,0,0);
-  const chest=capMesh(0.136,0.30,hoodie); chest.position.y=0.002; torso.add(chest);
-  const hem=ballM(0.138,hoodieD,1.02,0.34,1.0); hem.position.y=0.020; torso.add(hem);
-
-  /* 脖子 + 头（大头 chibi） */
-  const neck=jt(torso,0,0.30,0);
-  const neckM=capMesh(0.040,0.055,skin); neck.add(neckM);
-  const head=jt(neck,0,0.048,0);
-  const skull=ballM(0.158,skin,1.0,0.99,0.97); skull.position.y=0.134; head.add(skull);
-  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.166,26,16,0,Math.PI*2,0,Math.PI*0.40), hair);
-  hairCap.position.y=0.134; hairCap.castShadow=true; head.add(hairCap);
-  const bang=ballM(0.098,hair,1.34,0.34,0.56); bang.position.set(0,0.214,0.086); head.add(bang);
-  const sideL=ballM(0.052,hair,0.55,0.95,0.62); sideL.position.set(-0.146,0.176,-0.010); head.add(sideL);
-  const sideR=ballM(0.052,hair,0.55,0.95,0.62); sideR.position.set( 0.146,0.176,-0.010); head.add(sideR);
-  [-0.056,0.056].forEach(x=>{
-    const e=ballM(0.027,eyeM,1,1.08,0.72); e.position.set(x,0.144,0.132); head.add(e);
-    const hl=ballM(0.0085,white,1,1,1,12); hl.position.set(x+0.009,0.153,0.152); head.add(hl);
+  torso.add(latheM([
+    [0.082,-0.072],[0.110,-0.052],[0.118,-0.024],[0.120,0.028],[0.116,0.088],
+    [0.120,0.150],[0.124,0.208],[0.118,0.250],[0.100,0.286],[0.074,0.302],[0.046,0.310]
+  ], hood, 36));
+  [-0.026,0.026].forEach((x,i)=>{
+    const str=new THREE.Mesh(new THREE.CylinderGeometry(0.0042,0.0042,0.070,8), white);
+    str.position.set(x,0.244,0.108); str.rotation.z=(i?1:-1)*0.10; str.castShadow=true; torso.add(str);
+    const tip=ballM(0.0075,white,1,1.25,1,12); tip.position.set(x+(i?0.008:-0.008),0.208,0.109); torso.add(tip);
   });
-  [-0.098,0.098].forEach(x=>{
-    const b=ballM(0.027,blush,1,0.60,0.26); b.position.set(x,0.096,0.122); head.add(b);
-  });
-  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.030,0.0075,8,16,Math.PI), mouthM);
-  smile.position.set(0,0.104,0.142); smile.rotation.z=Math.PI; smile.rotation.x=-0.20; head.add(smile);
+  const hoodCollar=new THREE.Mesh(new THREE.TorusGeometry(0.064,0.024,14,30,Math.PI*1.30), hoodD);
+  hoodCollar.position.set(0,0.280,-0.020); hoodCollar.rotation.set(Math.PI/2,0,Math.PI*0.88);
+  hoodCollar.castShadow=true; torso.add(hoodCollar);
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.050,0.010,12,26), hoodD);
+  collar.position.y=0.302; collar.rotation.x=Math.PI/2; torso.add(collar);
 
-  /* 双臂：上臂(袖) → 前臂(肤色) → 掌 → 四指各 3 段 + 拇指 2 段 */
+  /* ---- 脖子 + 头（chibi 大头，脸有下巴弧度） ---- */
+  const neck=jt(torso,0,0.292,0);
+  neck.add(limbM(0.050,0.047,0.090,skin));
+  const head=jt(neck,0,0.072,0);
+  const HR=0.158;
+  const skull=headM(HR,skin); skull.position.y=0.142; skull.scale.set(1.03,1.02,0.99); head.add(skull);
+  [-1,1].forEach(sg=>{ const ear=ballM(0.021,skin,0.55,1.0,0.78); ear.position.set(sg*0.155,0.132,-0.004); head.add(ear); });
+
+  /* 头发：一层贴头皮的壳（前高后低的发际线）+ 五撮刘海 + 两侧鬓发 + 呆毛 */
+  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(HR*1.045,40,26,0,Math.PI*2,0,Math.PI*0.47), hair);
+  hairCap.position.y=0.142; hairCap.rotation.x=-0.24; hairCap.castShadow=true; head.add(hairCap);
+  const fringe=ballM(0.098,hair,1.26,0.32,0.60,26); fringe.position.set(0,0.199,0.082); head.add(fringe);
+  /* 刘海边缘两三撮小碎发，破掉"帽子边"的直线感 */
+  [[-0.074,0.172,0.108,0.026,0.30],[0.000,0.166,0.118,0.028,-0.05],[0.076,0.172,0.108,0.026,-0.30]].forEach(([x,y,z,r,rz])=>{
+    const b=ballM(r,hair,0.95,1.15,0.55,16); b.position.set(x,y,z); b.rotation.z=rz; head.add(b);
+  });
+  [-1,1].forEach(sg=>{
+    const lock=ballM(0.040,hair,0.46,1.05,0.58,20); lock.position.set(sg*0.148,0.158,0.030); lock.rotation.z=sg*0.10; head.add(lock);
+    const lockTip=ballM(0.021,hair,0.44,0.72,0.50,16); lockTip.position.set(sg*0.152,0.110,0.038); head.add(lockTip);
+  });
+  const ahoge=ballM(0.024,hair,0.30,1.15,0.30,16); ahoge.position.set(0.010,0.300,0.004); ahoge.rotation.z=-0.52; head.add(ahoge);
+  const ahogeTip=ballM(0.012,hair,0.62,0.95,0.62,12); ahogeTip.position.set(0.032,0.328,0.004); head.add(ahogeTip);
+
+  /* 五官：大眼 + 双高光 + 眉毛 + 腮红 + 小鼻子 + 微笑 */
+  [-0.058,0.058].forEach(x=>{
+    const eg=jt(head,x,0.150,0.132);
+    eg.add(ballM(0.029,eyeM,0.86,1.18,0.52,26));
+    const h1=ballM(0.0096,white,1,1,1,14); h1.position.set(-0.0068,0.0102,0.0170); eg.add(h1);
+    const h2=ballM(0.0050,white,1,1,1,12); h2.position.set( 0.0082,-0.0086,0.0160); eg.add(h2);
+    face.eyes.push(eg);
+    const bl=ballM(0.021,blush,1.05,0.50,0.26,16); bl.position.set(x*1.60,0.114,0.130); head.add(bl);
+  });
+  const nose=ballM(0.0085,skinD,1.05,0.72,0.60,14); nose.position.set(0,0.130,0.152); head.add(nose);
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.0185,0.0052,10,20,Math.PI), mouthM);
+  smile.position.set(0,0.116,0.146); smile.rotation.z=Math.PI; smile.rotation.x=-0.16; head.add(smile);
+  face.mouth=smile;
+
+  /* ---- 双臂：上臂(袖，收口) → 肘球 → 前臂(肤，向腕收细) → 掌 → 四指 3 段 + 拇指 2 段 ---- */
   [["R",-1],["L",1]].forEach(([s,sg])=>{
-    const shoulder=jt(torso, sg*0.132, BODY.shoulderY, 0);
-    const ball0=ballM(0.070,hoodie,1,1,1); ball0.position.y=-0.012; shoulder.add(ball0);
+    const shoulder=jt(torso, sg*0.116, BODY.shoulderY-0.004, 0);
+    shoulder.add(ballM(0.046,hood,1,1,1,24));
     const upper=jt(shoulder,0,0,0);
-    upper.add(capMesh(0.046,BODY.upper,hoodie,16));
-    const cuff=ballM(0.048,skin,1.02,0.56,1.02); cuff.position.y=BODY.upper-0.006; upper.add(cuff);
+    upper.add(limbM(0.047,0.040,BODY.upper,hood,24));
+    const cuffRing=new THREE.Mesh(new THREE.TorusGeometry(0.0398,0.0070,10,20), hoodD);
+    cuffRing.rotation.x=Math.PI/2; cuffRing.position.y=BODY.upper-0.018; upper.add(cuffRing);
     const fore=jt(upper,0,BODY.upper,0);
-    fore.add(capMesh(0.040,BODY.fore,skin,16));
+    fore.add(limbM(0.038,0.030,BODY.fore+0.006,skin,24));
     const palm=jt(fore,0,BODY.fore,0);
-    const palmMesh=ballM(0.044,skin,1.34,1.00,0.40); palmMesh.position.y=0.036; palm.add(palmMesh);
+    const palmMesh=ballM(0.038,skin,1.22,0.98,0.42,28); palmMesh.position.y=0.026; palm.add(palmMesh);
+    const thenar=ballM(0.021,skin,1,1.30,0.80,18); thenar.position.set(sg*0.022,0.010,0.004); thenar.rotation.z=sg*-0.50; palm.add(thenar);
 
-    const xs=[-0.0235,-0.008,0.0085,0.024];
-    const y0=[0.058,0.062,0.058,0.052];
+    const xs=[-0.0222,-0.0075,0.0075,0.0220];
+    const y0=[0.048,0.053,0.048,0.042];
     for(let i=0;i<4;i++){
       let g=jt(palm,xs[i],y0[i],0);
+      g.rotation.z=(i-1.5)*0.05*sg;      /* 手指自然张开一点，不是死死并拢 */
       const segs=[];
       for(let k=0;k<3;k++){
-        const len=BODY.finger[i][k], r=BODY.fingerR[i];
-        g.add(fingerMesh(r,len,skin));
-        segs.push(g);
+        const len=BODY.finger[i][k], r=BODY.fingerR[i]*0.92*(1-k*0.03);
+        const seg=segM(r,r*0.94,len*1.04,skin,k===2,14);
+        segs.push(g); g.add(seg);
         if(k<2) g=jt(g,0,len,0);
       }
       hand[s].f.push(segs);
     }
-    /* 拇指：外展基座 + 2 段 */
-    const th=jt(palm, sg*0.040, 0.010, 0.006);
-    th.rotation.z = sg*-1.05; th.rotation.x = 0.26;
-    th.add(fingerMesh(0.0105,0.036,skin));
-    const th2=jt(th,0,0.036,0);
-    th2.add(fingerMesh(0.0096,0.028,skin));
+    /* 拇指：宽基座 + 2 段（第一节较粗，接在掌侧） */
+    const th=jt(palm, sg*0.024, 0.000, 0.006);
+    th.rotation.z = sg*-0.80; th.rotation.x = 0.22;
+    th.add(segM(0.0120,0.0108,0.044,skin,false,14));
+    const th2=jt(th,0,0.041,0);
+    th2.add(segM(0.0104,0.0094,0.034,skin,true,14));
     hand[s].t=[th,th2];
 
     bones["upper"+s]=upper; bones["fore"+s]=fore; bones["palm"+s]=palm;
@@ -1040,7 +1113,7 @@ function buildAvatar(){
   /* 记录初始姿态，供每帧重置 */
   const all=[];
   root.traverse(o=>{ if(o.isGroup){ o.userData.q0=o.quaternion.clone(); all.push(o); } });
-  return { root, bones, hand, all };
+  return { root, bones, hand, all, face };
 }
 
 function resetBones(){
@@ -1141,22 +1214,23 @@ function initStage3d(){
     stage.scene=new THREE.Scene();
     stage.scene.background=new THREE.Color(0xeef4f3);
     stage.camera=new THREE.PerspectiveCamera(40,w/h,.1,100);
-    stage.camera.position.set(0,0.90,2.30);
+    stage.camera.position.set(0,0.88,2.12);
     stage.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
     stage.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     stage.renderer.setSize(w,h);
     stage.renderer.setClearColor(0xeef4f3,1);
     stage.renderer.shadowMap.enabled=true;
     host.appendChild(stage.renderer.domElement);
-    stage.scene.add(new THREE.AmbientLight(0xffffff,.80));
-    const key=new THREE.DirectionalLight(0xffffff,.92); key.position.set(1.6,3.4,2.8); key.castShadow=true;
+    stage.scene.add(new THREE.AmbientLight(0xffffff,.34));
+    stage.scene.add(new THREE.HemisphereLight(0xfdfdff,0xd6e4e1,.30));
+    const key=new THREE.DirectionalLight(0xffffff,.90); key.position.set(1.6,3.4,2.8); key.castShadow=true;
     key.shadow.mapSize.set(1024,1024); stage.scene.add(key);
-    const fill=new THREE.DirectionalLight(0xdfeefc,.42); fill.position.set(-2.2,1.8,-1.6); stage.scene.add(fill);
-    const rim=new THREE.DirectionalLight(0xffe9d7,.30); rim.position.set(0,1.2,-3); stage.scene.add(rim);
+    const fill=new THREE.DirectionalLight(0xdfeefc,.30); fill.position.set(-2.2,1.8,-1.6); stage.scene.add(fill);
+    const rim=new THREE.DirectionalLight(0xffe9d7,.22); rim.position.set(0,1.2,-3); stage.scene.add(rim);
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20), new THREE.ShadowMaterial({opacity:.13}));
     ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; stage.scene.add(ground);
     stage.controls=new THREE.OrbitControls(stage.camera, stage.renderer.domElement);
-    stage.controls.target.set(0,0.80,0); stage.controls.enablePan=false;
+    stage.controls.target.set(0,0.78,0); stage.controls.enablePan=false;
     stage.controls.minDistance=1.4; stage.controls.maxDistance=5;
     stage.controls.autoRotate=false; stage.controls.autoRotateSpeed=1.2;
     stage.clock=new THREE.Clock();
@@ -1167,6 +1241,7 @@ function initStage3d(){
     stage.map=av.bones;
     stage.hand=av.hand;
     stage.bones=av.all;
+    stage.face=av.face;
     stage.L={ R:{ up:BODY.upper, fo:BODY.fore }, L:{ up:BODY.upper, fo:BODY.fore } };
     stage.ready=true;
     window.LB3D={ stage, applyPose, poses:SIGN_POSE, hands:()=>Object.keys(SIGN_HAND), bones:()=>Object.keys(stage.map) };
@@ -1175,10 +1250,11 @@ function initStage3d(){
     const mp=/[?&]pose=(\d+)/.exec(location.search);
     if(mp){ stage.freeze=true; stage.signIdx=Math.min(SIGN_POSE.length-1,Number(mp[1])); applyPose(stage.signIdx,0.3); }
     if(/[?&]only=stage/.test(location.search)){ host.classList.add("stage-full"); }
-    const mc=/[?&]cam=(front|side|q|close)/.exec(location.search);
+    const mc=/[?&]cam=(front|side|q|close|face)/.exec(location.search);
     if(mc){
       if(mc[1]==="side") stage.camera.position.set(2.05,0.92,0.30);
       else if(mc[1]==="q") stage.camera.position.set(1.45,0.95,1.55);
+      else if(mc[1]==="face"){ stage.controls.target.set(0,1.20,0); stage.camera.position.set(0.001,1.21,0.72); stage.controls.minDistance=0.2; }
       else if(mc[1]==="close"){
         const tt=SIGN_POSE[stage.signIdx||0].t;
         stage.controls.target.set(tt[0],tt[1],tt[2]);
@@ -1204,8 +1280,15 @@ function playSignClip(i){
 function loop3d(){
   stage.raf=requestAnimationFrame(loop3d);
   if(stage.clock) stage.clock.getDelta();
-  const t=performance.now()/1000-(stage.signT0||0);
+  const now=performance.now()/1000;
+  const t=now-(stage.signT0||0);
   if(!stage.freeze) applyPose(stage.signIdx||0,t);
+  /* 让形象活着：呼吸微起伏 + 定时眨眼（纯视觉，不影响骨骼姿态与手位） */
+  if(stage.model) stage.model.position.y=Math.sin(now*1.5)*0.004;
+  if(stage.face && stage.face.eyes.length){
+    const ph=now%3.4, k=ph<0.16?Math.sin(ph/0.16*Math.PI):0;
+    stage.face.eyes.forEach(g=>{ g.scale.y=1-0.92*k; });
+  }
   if(stage.controls) stage.controls.update();
   if(stage.renderer&&stage.scene&&stage.camera) stage.renderer.render(stage.scene,stage.camera);
 }
