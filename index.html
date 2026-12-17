@@ -1158,6 +1158,114 @@ function buildAvatar(){
   return { root, bones, hand, all, face };
 }
 
+/* ---------- 3D 形象 B：圆胖小黄龙（奶萌风，外观与「小语」完全不同） ----------
+ * 和「小语」共用同一套骨骼与骨长（BODY.upper / BODY.fore），所以姿态表、IK、手型全部通用，
+ * 只是换了一身"皮"：圆滚肚子 + 奶白肚皮 + 小角 + 背棘 + 短尾 + 小翅膀 + 大眼。
+ */
+const DRAGON_COLOR = {
+  body:0xf7c948, bodyDark:0xe2a838, cream:0xfff3d1, horn:0xffe8a6,
+  eye:0x2b2620, mouth:0xa8533c, blush:0xff9f8c, white:0xffffff, wing:0xfff8e3
+};
+function buildDragon(){
+  const C=DRAGON_COLOR;
+  const mm=(c,r)=>new THREE.MeshStandardMaterial({color:c, roughness:(r===undefined?0.55:r), metalness:0.02});
+  const body=mm(C.body), cream=mm(C.cream), horn=mm(C.horn,0.45), eyeM=mm(C.eye,0.30),
+        white=mm(C.white,0.35), mouthM=mm(C.mouth,0.5), blush=mm(C.blush,0.7), wing=mm(C.wing,0.5);
+  const root=new THREE.Group();
+  const bones={}, hand={R:{f:[],t:[]}, L:{f:[],t:[]}}, face={eyes:[],mouth:null};
+
+  /* ---- 短粗腿 + 大脚掌 ---- */
+  const hips=jt(root,0,BODY.hipY,0);
+  [["R",-1],["L",1]].forEach(([s,sg])=>{
+    const hip=jt(hips, sg*0.068, -0.045, 0);
+    const leg=limbM(0.072,0.060,0.322,body,20); leg.rotation.x=Math.PI; hip.add(leg);
+    const ankle=jt(hip,0,-0.322,0.004);
+    const foot=ballM(0.058,cream,1.00,0.54,1.60,24); foot.position.set(0,-0.038,0.038); ankle.add(foot);
+  });
+
+  /* ---- 圆滚身体 + 奶白肚皮 + 背棘 + 尾巴 + 小翅膀 ---- */
+  const torso=jt(hips,BODY.torsoY,0,0);
+  const belly=ballM(0.140,body,1.00,1.06,0.94,34); belly.position.y=0.076; torso.add(belly);
+  const patch=ballM(0.100,cream,1.04,1.12,0.62,28); patch.position.set(0,0.066,0.078); torso.add(patch);
+  [[0.236,0.030,1.00],[0.206,-0.058,0.92],[0.152,-0.108,0.80]].forEach(([y,z,k])=>{
+    const sp=new THREE.Mesh(new THREE.ConeGeometry(0.030*k,0.072*k,10), horn);
+    sp.position.set(0,y,z); sp.rotation.x=-0.55; sp.castShadow=true; torso.add(sp);
+  });
+  const tail1=jt(hips, 0, -0.108, -0.096); tail1.rotation.x=-Math.PI*0.90;
+  tail1.add(limbM(0.042,0.022,0.082,body,18));
+  const tail2=jt(tail1,0,0.078,0); tail2.rotation.x=0.50;
+  tail2.add(limbM(0.022,0.010,0.052,body,16));
+  const tailTip=ballM(0.016,cream,1.20,0.80,1.35,16); tailTip.position.y=0.050; tail2.add(tailTip);
+  [["R",-1],["L",1]].forEach(([s,sg])=>{
+    const w=ballM(0.060,wing,1.40,0.92,0.20,20);
+    w.position.set(sg*0.106,0.148,-0.098); w.rotation.z=sg*0.42; w.rotation.y=sg*-0.35; torso.add(w);
+  });
+
+  /* ---- 大头：圆脸 + 奶白口鼻 + 大眼 + 小角 + 腮红 ---- */
+  const neck=jt(torso,0,0.196,0);
+  neck.add(limbM(0.050,0.048,0.026,body));
+  const head=jt(neck,0,0.016,0);
+  const skull=ballM(0.152,body,1.06,0.96,1.00,36); skull.position.y=0.116; head.add(skull);
+  const snout=ballM(0.086,cream,1.14,0.78,0.78,26); snout.position.set(0,0.074,0.116); head.add(snout);
+  [-0.026,0.026].forEach(x=>{ const n=ballM(0.0085,eyeM,1,0.8,0.8,12); n.position.set(x,0.090,0.184); head.add(n); });
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.026,0.0034,10,26,Math.PI*0.72), mouthM);
+  smile.position.set(0,0.046,0.180); smile.rotation.z=Math.PI*0.94; smile.rotation.x=-0.22; head.add(smile);
+  face.mouth=smile;
+  [-1,1].forEach(sg=>{
+    const eg=jt(head, sg*0.064, 0.152, 0.126);
+    const ew=ballM(0.040,white,1.00,1.10,0.44,26); eg.add(ew);
+    const pu=ballM(0.026,eyeM,1.00,1.06,0.34,24); pu.position.z=0.015; eg.add(pu);
+    const h1=ballM(0.0095,white,1,1,1,12); h1.position.set(-0.008,0.011,0.024); eg.add(h1);
+    const h2=ballM(0.0048,white,1,1,1,10); h2.position.set(0.009,-0.009,0.022); eg.add(h2);
+    face.eyes.push(eg);
+    const bl=ballM(0.024,blush,1.20,0.46,0.26,16); bl.position.set(sg*0.116,0.100,0.078); head.add(bl);
+    const hr=new THREE.Mesh(new THREE.ConeGeometry(0.026,0.080,12), horn);
+    hr.position.set(sg*0.070,0.258,-0.006); hr.rotation.z=sg*-0.34; hr.rotation.x=-0.22; hr.castShadow=true; head.add(hr);
+    const fin=ballM(0.034,cream,1.30,0.80,0.34,18); fin.position.set(sg*0.152,0.128,-0.020); head.add(fin);
+  });
+
+  /* ---- 短粗双臂：掌与手指比「小语」更圆 ---- */
+  [["R",-1],["L",1]].forEach(([s,sg])=>{
+    const shoulder=jt(torso, sg*0.100, BODY.shoulderY-0.014, 0);
+    shoulder.add(ballM(0.058,body,1,1,1,24));
+    const upper=jt(shoulder,0,0,0);
+    upper.add(limbM(0.056,0.050,BODY.upper+0.014,body,24));
+    const fore=jt(upper,0,BODY.upper-0.020,0);
+    fore.add(limbM(0.050,0.042,BODY.fore+0.026,body,24));
+    const palm=jt(fore,0,BODY.fore+0.004,0);
+    const palmMesh=ballM(0.048,body,1.16,1.00,0.52,26); palmMesh.position.y=0.028; palm.add(palmMesh);
+    const pad=ballM(0.034,cream,1.10,0.95,0.34,20); pad.position.set(0,0.024,0.026); palm.add(pad);
+    const thenar=ballM(0.026,body,1,1.24,0.82,18); thenar.position.set(sg*0.026,0.008,0.004); thenar.rotation.z=sg*-0.50; palm.add(thenar);
+
+    const xs=[-0.0232,-0.0078,0.0078,0.0230];
+    const y0=[0.052,0.057,0.052,0.045];
+    for(let i=0;i<4;i++){
+      let g=jt(palm,xs[i],y0[i],0);
+      g.rotation.z=(i-1.5)*0.05*sg;
+      const segs=[];
+      for(let k=0;k<3;k++){
+        const len=BODY.finger[i][k], r=BODY.fingerR[i]*1.26*(1-k*0.04);
+        segs.push(g); g.add(segM(r,r*0.94,len*1.04,body,k===2,14));
+        if(k<2) g=jt(g,0,len,0);
+      }
+      hand[s].f.push(segs);
+    }
+    const th=jt(palm, sg*0.026, 0.000, 0.006);
+    th.rotation.z=sg*-0.80; th.rotation.x=0.22;
+    th.add(segM(0.0132,0.0118,0.042,body,false,14));
+    const th2=jt(th,0,0.039,0);
+    th2.add(segM(0.0114,0.0102,0.032,body,true,14));
+    hand[s].t=[th,th2];
+
+    bones["upper"+s]=upper; bones["fore"+s]=fore; bones["palm"+s]=palm;
+  });
+  bones.head=head; bones.torso=torso; bones.neck=neck; bones.hips=hips;
+
+  const all=[];
+  root.traverse(o=>{ if(o.isGroup){ o.userData.q0=o.quaternion.clone(); all.push(o); } });
+  return { root, bones, hand, all, face };
+}
+
 /* ---------- 3D 骨骼示意：不追"角色好不好看"，只做干净的关节骨骼视图 ----------
  * 关节 = 青色发光球，骨段 = 灰蓝细管，手 = 近白细管 + 扁平掌。
  * 骨长与 BODY 完全一致（上臂 0.165 / 前臂 0.145），所以 IK 目标点与手位和 2D 通道对得上。
@@ -1579,12 +1687,18 @@ function stopAvatar2d(){
   AV2.svg=null;
 }
 
-/* 通道切换：2D 卡通（默认）/ 3D 骨骼 */
+/* 通道切换：2D 卡通（默认）/ 3D 小语（初版 Q 版）/ 3D 小黄龙（奶萌外观） */
+const STAGE_MODES = {
+  "2d":     { tag:"2D 卡通形象「小语」", note:"2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准" },
+  "3d":     { tag:"3D 形象「小语」· 初版（拖拽可旋转查看）", note:"Q 版软陶小人：大头 + 短圆四肢 + 五指齐全；与 2D 共用同一张姿态表" },
+  "dragon": { tag:"3D 形象「小黄龙」· 奶萌款（拖拽可旋转查看）", note:"同一套骨骼换了外观：圆滚肚子 + 小角 + 背棘 + 短尾 + 小翅膀；手位与「小语」完全一致" },
+  "rig":    { tag:"3D 骨骼示意（拖拽可旋转查看）", note:"青球 = 关节点，管 = 骨段，头壳上的锥指脸朝向；与 2D 共用同一张姿态表" }
+};
 function initStage(){
   const host=$("#stage3d"); if(!host) return;
-  const q=/[?&]avatar=(2d|3d)/.exec(location.search);
+  const q=/[?&]avatar=(2d|3d|dragon|rig)/.exec(location.search);
   if(q) state.avatarMode=q[1];
-  if(!state.avatarMode) state.avatarMode="2d";
+  if(!state.avatarMode||!STAGE_MODES[state.avatarMode]) state.avatarMode="2d";
   const mode=state.avatarMode;
   if(/[?&]only=stage/.test(location.search)) host.classList.add("stage-full");
   const sw=$("#stageSwitch");
@@ -1593,11 +1707,9 @@ function initStage(){
     b.onclick=()=>{ if(b.dataset.m===state.avatarMode) return; state.avatarMode=b.dataset.m; stopStage(); initStage(); };
   });
   const tag=$("#stageTag"), note=$("#stageNote");
-  if(tag) tag.textContent = mode==="3d" ? "3D 骨骼示意（拖拽可旋转查看）" : "2D 卡通形象「小语」";
-  if(note) note.textContent = mode==="3d"
-    ? "青球 = 关节点，管 = 骨段，头壳上的锥指脸朝向；与 2D 共用同一张姿态表"
-    : "2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准";
-  if(mode==="3d") initStage3d(); else initAvatar2d();
+  if(tag) tag.textContent = (STAGE_MODES[mode]||STAGE_MODES["2d"]).tag;
+  if(note) note.textContent = (STAGE_MODES[mode]||STAGE_MODES["2d"]).note;
+  if(mode==="2d") initAvatar2d(); else initStage3d();
 }
 function stopStage(){ stopAvatar2d(); stopStage3d(); }
 
@@ -1630,7 +1742,7 @@ function initStage3d(){
     stage.controls.autoRotate=false; stage.controls.autoRotateSpeed=1.2;
     stage.clock=new THREE.Clock();
 
-    const av=buildRig();
+    const av = state.avatarMode==="dragon" ? buildDragon() : state.avatarMode==="rig" ? buildRig() : buildAvatar();
     stage.scene.add(av.root);
     stage.model=av.root;
     stage.map=av.bones;
@@ -1717,7 +1829,7 @@ function renderSign(){
         <span class="stage-tag" id="stageTag">2D 卡通形象「小语」</span>
         <span class="stage-act" id="stageAct">示意动作：挥手</span>
         <div class="stage-switch" id="stageSwitch">
-          <button data-m="2d">2D 卡通</button><button data-m="3d">3D 骨骼</button>
+          <button data-m="2d">2D 卡通</button><button data-m="3d">3D 小语</button><button data-m="dragon">3D 小黄龙</button>
         </div>
         <span class="stage-note" id="stageNote">2D 形象与 3D 共用同一张姿态表，手位一致；细节手型以右侧示意图为准</span>
       </div>
