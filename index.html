@@ -987,7 +987,7 @@ function buildAvatar(){
   });
 
   /* 躯干（连帽衫） */
-  const torso=jt(hips,BODY.torsoY,0,0);
+  const torso=jt(hips,0,BODY.torsoY,0);
   const chest=capMesh(0.136,0.30,hoodie); chest.position.y=0.002; torso.add(chest);
 
   /* 脖子 + 头（大头 chibi）：脖子加粗一点，头肩之间不再是一根细棍 */
