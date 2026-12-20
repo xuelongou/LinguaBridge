@@ -971,29 +971,30 @@ function buildAvatar(){
 
   /* 髋 + 双腿（胶囊沿 -Y 生长） */
   const hips=jt(root,0,BODY.hipY,0);
-  /* 胯部做成一整块饱满的"裤裆"，把躯干下摆和两条腿接起来：x 宽、z 深、y 略高 */
-  const pelvis=ballM(0.150,pants,1.08,0.82,1.06); pelvis.position.y=-0.018; hips.add(pelvis);
-  /* 两腿之间补一块小裆片，正面看两条腿不会从身体下面"悬空"钻出来 */
-  const crotch=ballM(0.096,pants,0.62,0.88,1.10); crotch.position.set(0,-0.075,0.010); hips.add(crotch);
+  /* 胯部：与躯干下摆同宽（不再外凸），把下摆和两条腿接起来 */
+  const pelvis=ballM(0.140,pants,0.99,0.80,1.02); pelvis.position.y=-0.030; hips.add(pelvis);
+  /* 两腿之间的小裆片，正面看腿根连成一体 */
+  const crotch=ballM(0.086,pants,0.70,0.88,1.06); crotch.position.set(0,-0.082,0.008); hips.add(crotch);
   [["R",-1],["L",1]].forEach(([s,sg])=>{
-    const hip=jt(hips, sg*0.092, -0.045, 0);
-    const thigh=capMesh(0.062,0.250,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
+    const hip=jt(hips, sg*0.074, -0.052, 0);
+    const thigh=capMesh(0.058,0.250,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
     const knee=jt(hip,0,-0.250,0);
-    const shin=capMesh(0.052,0.252,pants); shin.rotation.x=Math.PI; knee.add(shin);
+    const kneeBall=ballM(0.056,pants,1.0,1.0,1.0); knee.add(kneeBall);
+    const shin=capMesh(0.050,0.252,pants); shin.rotation.x=Math.PI; knee.add(shin);
     const ankle=jt(knee,0,-0.252,0.004);
-    const boot=ballM(0.064,shoe,1.06,0.62,1.70); boot.position.set(0,-0.028,0.032); ankle.add(boot);
-    const sole=ballM(0.062,shoe,1.02,0.30,1.62); sole.position.set(0,-0.060,0.030); ankle.add(sole);
+    const boot=ballM(0.062,shoe,1.04,0.62,1.66); boot.position.set(0,-0.026,0.030); ankle.add(boot);
+    const sole=ballM(0.060,shoe,1.02,0.30,1.60); sole.position.set(0,-0.058,0.028); ankle.add(sole);
   });
 
   /* 躯干（连帽衫） */
   const torso=jt(hips,BODY.torsoY,0,0);
   const chest=capMesh(0.136,0.30,hoodie); chest.position.y=0.002; torso.add(chest);
-  const hem=ballM(0.138,hoodieD,1.02,0.34,1.0); hem.position.y=0.020; torso.add(hem);
+  const hem=ballM(0.136,hoodieD,1.0,0.34,1.0); hem.position.y=0.020; torso.add(hem);
 
-  /* 脖子 + 头（大头 chibi） */
-  const neck=jt(torso,0,0.30,0);
-  const neckM=capMesh(0.040,0.055,skin); neck.add(neckM);
-  const head=jt(neck,0,0.048,0);
+  /* 脖子 + 头（大头 chibi）：脖子加粗一点，头肩之间不再是一根细棍 */
+  const neck=jt(torso,0,0.29,0);
+  const neckM=capMesh(0.056,0.068,skin); neck.add(neckM);
+  const head=jt(neck,0,0.054,0);
   const skull=ballM(0.158,skin,1.0,0.99,0.97); skull.position.y=0.134; head.add(skull);
   const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.166,26,16,0,Math.PI*2,0,Math.PI*0.40), hair);
   hairCap.position.y=0.134; hairCap.castShadow=true; head.add(hairCap);
@@ -1012,19 +1013,21 @@ function buildAvatar(){
 
   /* 双臂：上臂(袖) → 前臂(肤色) → 掌 → 四指各 3 段 + 拇指 2 段 */
   [["R",-1],["L",1]].forEach(([s,sg])=>{
-    const shoulder=jt(torso, sg*0.132, BODY.shoulderY, 0);
-    const ball0=ballM(0.070,hoodie,1,1,1); ball0.position.y=-0.012; shoulder.add(ball0);
+    const shoulder=jt(torso, sg*0.140, BODY.shoulderY, 0);
+    const ball0=ballM(0.058,hoodie,1,1,1); ball0.position.y=-0.010; shoulder.add(ball0);
     const upper=jt(shoulder,0,0,0);
-    upper.add(capMesh(0.046,BODY.upper,hoodie,16));
-    const cuff=ballM(0.048,skin,1.02,0.56,1.02); cuff.position.y=BODY.upper-0.006; upper.add(cuff);
+    upper.add(capMesh(0.050,BODY.upper,hoodie,16));
+    const cuff=ballM(0.052,skin,1.02,0.60,1.02); cuff.position.y=BODY.upper-0.006; upper.add(cuff);
     const fore=jt(upper,0,BODY.upper,0);
-    fore.add(capMesh(0.040,BODY.fore,skin,16));
+    fore.add(capMesh(0.044,BODY.fore,skin,16));
     const palm=jt(fore,0,BODY.fore,0);
-    const palmMesh=ballM(0.040,skin,1.20,1.15,0.38); palmMesh.position.y=0.034; palm.add(palmMesh);
+    /* 腕球把前臂末端和手掌连成一体，手掌也加厚一点，手腕不再突然变薄 */
+    const wrist=ballM(0.046,skin,1.0,1.0,1.0); wrist.position.y=0.010; palm.add(wrist);
+    const palmMesh=ballM(0.044,skin,1.24,1.18,0.50); palmMesh.position.y=0.050; palm.add(palmMesh);
 
-    /* 四指根部排在掌板上沿、指宽合计≈掌宽，手指才不会挤在掌心中央 */
-    const xs=[-0.0330,-0.0110,0.0110,0.0330];
-    const y0=[0.070,0.078,0.076,0.066];
+    /* 四指根部排在掌板上沿、指宽合计≈掌宽 */
+    const xs=[-0.0250,-0.0083,0.0083,0.0250];
+    const y0=[0.090,0.098,0.096,0.086];
     for(let i=0;i<4;i++){
       let g=jt(palm,xs[i],y0[i],0);
       const segs=[];
