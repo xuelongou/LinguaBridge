@@ -971,12 +971,15 @@ function buildAvatar(){
 
   /* 髋 + 双腿（胶囊沿 -Y 生长） */
   const hips=jt(root,0,BODY.hipY,0);
-  const pelvis=ballM(0.124,pants,1.02,0.64,0.94); pelvis.position.y=-0.035; hips.add(pelvis);
+  /* 胯部做成一整块饱满的"裤裆"，把躯干下摆和两条腿接起来：x 宽、z 深、y 略高 */
+  const pelvis=ballM(0.150,pants,1.08,0.82,1.06); pelvis.position.y=-0.018; hips.add(pelvis);
+  /* 两腿之间补一块小裆片，正面看两条腿不会从身体下面"悬空"钻出来 */
+  const crotch=ballM(0.096,pants,0.62,0.88,1.10); crotch.position.set(0,-0.075,0.010); hips.add(crotch);
   [["R",-1],["L",1]].forEach(([s,sg])=>{
-    const hip=jt(hips, sg*0.060, -0.050, 0);
-    const thigh=capMesh(0.058,0.250,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
+    const hip=jt(hips, sg*0.092, -0.045, 0);
+    const thigh=capMesh(0.062,0.250,pants); thigh.rotation.x=Math.PI; hip.add(thigh);
     const knee=jt(hip,0,-0.250,0);
-    const shin=capMesh(0.050,0.252,pants); shin.rotation.x=Math.PI; knee.add(shin);
+    const shin=capMesh(0.052,0.252,pants); shin.rotation.x=Math.PI; knee.add(shin);
     const ankle=jt(knee,0,-0.252,0.004);
     const boot=ballM(0.064,shoe,1.06,0.62,1.70); boot.position.set(0,-0.028,0.032); ankle.add(boot);
     const sole=ballM(0.062,shoe,1.02,0.30,1.62); sole.position.set(0,-0.060,0.030); ankle.add(sole);
