@@ -971,8 +971,8 @@ function buildAvatar(){
 
   /* 髋 + 双腿（胶囊沿 -Y 生长） */
   const hips=jt(root,0,BODY.hipY,0);
-  /* 胯部：与躯干下摆同宽（不再外凸），把下摆和两条腿接起来 */
-  const pelvis=ballM(0.140,pants,0.99,0.80,1.02); pelvis.position.y=-0.030; hips.add(pelvis);
+  /* 胯部：与躯干下摆同宽（不再外凸），上移并加高，把上衣下摆"收进"裤腰 */
+  const pelvis=ballM(0.140,pants,0.99,0.90,1.02); pelvis.position.y=-0.012; hips.add(pelvis);
   /* 两腿之间的小裆片，正面看腿根连成一体 */
   const crotch=ballM(0.086,pants,0.70,0.88,1.06); crotch.position.set(0,-0.082,0.008); hips.add(crotch);
   [["R",-1],["L",1]].forEach(([s,sg])=>{
@@ -989,7 +989,6 @@ function buildAvatar(){
   /* 躯干（连帽衫） */
   const torso=jt(hips,BODY.torsoY,0,0);
   const chest=capMesh(0.136,0.30,hoodie); chest.position.y=0.002; torso.add(chest);
-  const hem=ballM(0.136,hoodieD,1.0,0.34,1.0); hem.position.y=0.020; torso.add(hem);
 
   /* 脖子 + 头（大头 chibi）：脖子加粗一点，头肩之间不再是一根细棍 */
   const neck=jt(torso,0,0.29,0);
