@@ -1818,7 +1818,7 @@ function renderTest(){
   app.innerHTML = `
     <div class="card">
       <h2>系统自检（现场一键证明系统是活的）</h2>
-      <p class="muted">下面 ${total} 条断言覆盖：词库完整性、粤语 / 四川话双向映射、离线英语句式、缓存与离线开关、输入转义、手语桥接、3D 骨骼与姿态表。答辩时点一下「重新自检」，通过率就是可复现的评测证据。</p>
+      <p class="muted">下面 ${total} 条断言覆盖：词库完整性、粤语 / 四川话双向映射、离线英语句式、缓存与离线开关、输入转义、多语言/方言手语桥接、语音封装与语言码、3D 骨骼与姿态表。答辩时点一下「重新自检」，通过率就是可复现的评测证据。</p>
       <div class="row" style="align-items:center;gap:14px">
         <div style="font-size:34px;font-weight:700;color:${rate===100?"var(--teal)":"var(--accent)"}">${rate}%</div>
         <div class="muted">通过 <b>${pass}</b> / ${total} 条</div>
