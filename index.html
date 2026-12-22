@@ -522,7 +522,7 @@ function renderHome(){
       <div class="mod"><div class="tag">核心模块 1</div><h3>方言 · 多语言互译</h3>
         <p class="muted">普通话 ↔ 四川话 / 粤语，可切换英语 / 日语 / 俄语；支持自由输入长句，联网在线翻译（带缓存与重试）+ 离线词库兜底（四川话 40 词、粤语 22 句 + 48 词，人工整理），支持双向交换、语音朗读与一键离线模式。</p></div>
       <div class="mod"><div class="tag">核心模块 2</div><h3>手语窄场景演示</h3>
-        <p class="muted">14 个固定常用手语词，每个词配内置动作示意图 + 三维卡通形象演示（IK 定手位、掌心定朝向、五指指骨定手型，逐词校准）；摄像头取景 / 上传图片 / 词卡点选 / 键盘 1–9 兜底，反向点词查看动作分解。</p></div>
+        <p class="muted">14 个固定常用手语词，每个词配内置动作示意图 + 三维卡通形象演示（IK 定手位、掌心定朝向、五指指骨定手型，逐词校准）；摄像头取景 / 上传图片 / 词卡点选 / 键盘 1–9、0 兜底，反向点词查看动作分解。</p></div>
       <div class="mod"><div class="tag">质量保障 + 答辩材料</div><h3>自检页 · 演示脚本 · 边界口径</h3>
         <p class="muted">一键跑 32 条断言（词库、方言双向、离线兜底、输入转义、多语言手语桥接、语音封装、3D 骨骼与姿态表），现场给出通过率；「答辩说明」页内置 3 分钟演示流程、边界口径、评测占位表与常见追问预案。</p></div>
     </div>
@@ -704,7 +704,18 @@ function closeBigCard(){ const bc=$("#bigCard"); if(bc) bc.classList.add("hidden
 
 async function doTranslate(text){
   const area = $("#resultArea"), status = $("#status");
-  if(!text){ area.innerHTML=""; return; }
+  if(!text){ area.innerHTML=""; if(status) status.textContent="请输入要翻译的句子"; return; }
+  if(state.src===state.tgt){
+    state.lastResult={text, code:state.tgt};
+    area.innerHTML = `<div class="result">
+      <div class="lang-label">${langLabel(state.src)} 原文 <span class="badge offline">同源语言</span></div>
+      <div class="big">${esc(text)}</div>
+      <p class="note">源语言与目标语言相同，已直接显示原文；如需互译，请在上方选择不同的目标语言。</p>
+    </div>`;
+    if(status) status.textContent="";
+    focusResult();
+    return;
+  }
   const p = matchPhrase(text);
   if(p){ renderBankResult(p, text); return; }
 
@@ -1628,7 +1639,7 @@ function renderSign(){
       <h2>手语窄场景演示（14 个固定示意词）</h2>
       <div class="guide">
         <b>这个模块怎么演示（不开摄像头也能完成）：</b><br>
-        ① 点「▶ 自动演示」，页面每隔 2.6 秒自动切换一个手语词的骨骼姿态；也可以手动点词卡或按键盘 <span class="kbd">1</span>–<span class="kbd">9</span>。<br>
+        ① 点「▶ 自动演示」，页面每隔 2.6 秒自动切换一个手语词的骨骼姿态；也可以手动点词卡，或按键盘 <span class="kbd">1</span>–<span class="kbd">9</span> / <span class="kbd">0</span> 选前 10 个词。<br>
         ② 对照屏幕上的动作示意图用手比出对应动作，念出下方“演示话术”。<br>
         ③ 摄像头只是取景备选：点开后拍摄 / 上传图片，再点对应词确认；打不开直接走词卡，不影响演示。
       </div>
@@ -1651,7 +1662,7 @@ function renderSign(){
             <button id="camUpload" class="ghost">上传图片</button>
             <button id="camStop" class="ghost" disabled>关闭摄像头</button>
           </div>
-          <p class="note">兜底方案：摄像头打不开 / 被禁用时，直接点右侧词卡，或按键盘 1–9，演示不会中断。</p>
+          <p class="note">兜底方案：摄像头打不开 / 被禁用时，直接点右侧词卡，或按键盘 1–9 / 0，演示不会中断。</p>
           <input type="file" id="fileInput" accept="image/*" hidden>
         </div>
         <div>
@@ -1686,6 +1697,7 @@ function renderSign(){
   document.onkeydown = e=>{
     if(state.view!=="sign") return;
     if(e.key>="1" && e.key<="9") pickSign(Number(e.key)-1);
+    else if(e.key==="0") pickSign(9);
   };
 }
 
@@ -1725,7 +1737,7 @@ function pickSign(i){
         <div class="sd-block"><b>要点提示</b><p>${s.tips}</p></div>
         <div class="sd-block"><b>手位对照</b><p>手放在${s.pos}，对照图中浅色头部 / 身体引导线确认位置。</p></div>
       </div>
-      <div class="note">口径说明：本模块把「手语词的真实动作分解」（文字 + 示意图）与「卡通形象的示意动画」分开呈现——前者是真手语，后者只证明视觉通道能跑通。正式版本将由摄像头提取手部关键点，接入轻量分类模型做 7 词闭集识别。</div>
+      <div class="note">口径说明：本模块把「手语词的真实动作分解」（文字 + 示意图）与「卡通形象的示意动画」分开呈现——前者是真手语，后者只证明视觉通道能跑通。正式版本将由摄像头提取手部关键点，接入轻量分类模型做 14 词闭集识别。</div>
     </div>`;
 }
 
@@ -1742,7 +1754,7 @@ async function startCam(){
     $("#camImg").hidden = true; $("#canvas").hidden = true;
     $("#camStart").disabled = true; $("#camShot").disabled = false; $("#camStop").disabled = false;
   }catch(err){
-    showSignResult("摄像头无法开启（权限拒绝 / 设备占用 / 浏览器限制）。请使用「上传图片」或直接点词卡、按键盘 1–9 继续演示。");
+    showSignResult("摄像头无法开启（权限拒绝 / 设备占用 / 浏览器限制）。请使用「上传图片」或直接点词卡、按键盘 1–9 / 0 继续演示。");
     $("#camShot").disabled = true;
   }
 }
@@ -1752,7 +1764,7 @@ function captureShot(){
   c.width = v.videoWidth || 640; c.height = v.videoHeight || 480;
   c.getContext("2d").drawImage(v,0,0,c.width,c.height);
   c.hidden = false; v.hidden = true;
-  showSignResult("已拍摄画面，请在右侧 14 个候选词中确认识别结果（点击词卡或按键盘 1–9）。");
+  showSignResult("已拍摄画面，请在右侧 14 个候选词中确认识别结果（点击词卡或按键盘 1–9 / 0）。");
 }
 
 function stopCam(){
@@ -1842,7 +1854,7 @@ function renderDefense(){
       <div class="step"><div class="n">1</div><div><strong>开场（20 秒）：</strong>介绍项目名 LinguaBridge，目标是帮方言使用者、外语沟通者和听障人群做跨语言沟通；说明今天演示的是 MVP 原型。</div></div>
       <div class="step"><div class="n">2</div><div><strong>方言·多语言互译（60 秒）：</strong>打开互译页，选源语言四川话、目标语言英语；先点词卡展示离线短句，再在输入框打一句长句（如“我想去医院看医生”）展示在线翻译；切换日语 / 俄语，点「⇄」交换方向演示反向链路。</div></div>
       <div class="step"><div class="n">2.5</div><div><strong>粤语链路（30 秒）：</strong>源语言切“粤语”，输入“醫院點行呀？”→ 词库直出“医院怎么走”；再点「⇄」演示普通话→粤语（“多少钱”→“幾錢呀？”）；最后演示粤语→英语的两段式（粤语先经词库转普通话，再在线转英文）。讲清口径：词库内 22 个常用句是人工校对的准确结果，词库外为参考级在线翻译。</div></div>
-      <div class="step"><div class="n">3</div><div><strong>手语演示（60 秒）：</strong>打开手语页，点「▶ 自动演示」逐个切换 14 个词的骨骼姿态；对照示意图用手比动作，念出每个词的演示话术。摄像头为备选取景，打不开直接点词卡或按 1–9，不影响演示。<br><b>口径（务必先说）：</b>页面把两件事分开——「动作分解」是真手语的标准手型；3D 卡通形象按示意图摆骨骼姿态做近似示意（五指齐全、手位在身体前方，用于证明视觉通道能跑通），<b>不是</b>写实手语动捕，也未做手语母语者校准。评委问到模型动作与文字不完全一致时，就按这句解释。</div></div>
+      <div class="step"><div class="n">3</div><div><strong>手语演示（60 秒）：</strong>打开手语页，点「▶ 自动演示」逐个切换 14 个词的骨骼姿态；对照示意图用手比动作，念出每个词的演示话术。摄像头为备选取景，打不开直接点词卡或按 1–9 / 0，不影响演示。<br><b>口径（务必先说）：</b>页面把两件事分开——「动作分解」是真手语的标准手型；3D 卡通形象按示意图摆骨骼姿态做近似示意（五指齐全、手位在身体前方，用于证明视觉通道能跑通），<b>不是</b>写实手语动捕，也未做手语母语者校准。评委问到模型动作与文字不完全一致时，就按这句解释。</div></div>
       <div class="step"><div class="n">4</div><div><strong>收尾与边界（40 秒）：</strong>回到本页，讲清评测设计、当前边界和后续规划；强调先跑通一个真实沟通场景的闭环，再扩展词汇与语种。</div></div>
     </div>
 
