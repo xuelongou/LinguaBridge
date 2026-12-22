@@ -369,20 +369,20 @@ const SIGNS = [
 
 /* 手语词的多语言标签 + 三维骨骼姿态描述 + 互译桥接匹配词 */
 const SIGN_META = [
-  {en:"Hello", ja:"こんにちは", ru:"Здравствуйте", modelAct:"右手抬至肩前，掌心向前，左右挥手", match:["你好","Hello","hello","こんにちは","Здравствуйте"]},
-  {en:"Thank you", ja:"ありがとう", ru:"Спасибо", modelAct:"右手竖拇指靠近下巴，前倾致意", match:["谢谢","谢谢你的帮助","Thank you","thank you","Спасибо"]},
-  {en:"Hospital", ja:"病院", ru:"Больница", modelAct:"双手胸前搭十字", match:["医院","医院怎么走","我想去医院看医生","hospital","Hospital"]},
-  {en:"How much?", ja:"いくら？", ru:"Сколько?", modelAct:"胸前拇指食指捏合捻动，余指弯曲", match:["多少钱","这个多少钱","How much","how much"]},
-  {en:"Good morning", ja:"おはよう", ru:"Доброе утро", modelAct:"右手掌贴额头前侧，向前上方移开", match:["早上好","Good morning","good morning"]},
-  {en:"Sorry", ja:"ごめんなさい", ru:"Извините", modelAct:"右拳轻捶左胸，低头鞠躬", match:["对不起","Sorry","sorry"]},
-  {en:"Goodbye", ja:"さようなら", ru:"До свидания", modelAct:"右手抬至面部侧前方，掌心向前挥手", match:["再见","Goodbye","goodbye","さようなら","До свидания"]},
-  {en:"Me / I", ja:"私", ru:"Я", modelAct:"右手食指指向自己胸口", match:["我","是我","我要","I","me","私","Я"]},
+  {en:"Hello", ja:"こんにちは", ru:"Здравствуйте", modelAct:"右手抬至肩前，掌心向前，左右挥手", match:["你好","您好","哈喽","Hello","hello","こんにちは","Здравствуйте"]},
+  {en:"Thank you", ja:"ありがとう", ru:"Спасибо", modelAct:"右手竖拇指靠近下巴，前倾致意", match:["谢谢","多谢","唔该","谢谢你的帮助","Thank you","thank you","Спасибо"]},
+  {en:"Hospital", ja:"病院", ru:"Больница", modelAct:"双手胸前搭十字", match:["医院","医院怎么走","我想去医院看医生","病院","hospital","Hospital"]},
+  {en:"How much?", ja:"いくら？", ru:"Сколько?", modelAct:"胸前拇指食指捏合捻动，余指弯曲", match:["多少钱","这个多少钱","几多钱","几蚊","How much","how much"]},
+  {en:"Good morning", ja:"おはよう", ru:"Доброе утро", modelAct:"右手掌贴额头前侧，向前上方移开", match:["早上好","早晨","Good morning","good morning"]},
+  {en:"Sorry", ja:"ごめんなさい", ru:"Извините", modelAct:"右拳轻捶左胸，低头鞠躬", match:["对不起","对唔住","抱歉","Sorry","sorry"]},
+  {en:"Goodbye", ja:"さようなら", ru:"До свидания", modelAct:"右手抬至面部侧前方，掌心向前挥手", match:["再见","拜拜","再会","Goodbye","goodbye","さようなら","До свидания"]},
+  {en:"Me / I", ja:"私", ru:"Я", modelAct:"右手食指指向自己胸口", match:["我","是我","我要","俺","I","me","私","Я"]},
   {en:"You", ja:"あなた", ru:"Ты", modelAct:"右手食指指向对方", match:["你","您","You","you","あなた","Ты"]},
-  {en:"Eat", ja:"食べる", ru:"Есть", modelAct:"手做端碗状送到嘴边", match:["吃饭","吃东西","吃","Eat","eat","食べる","Есть"]},
-  {en:"Drink water", ja:"水を飲む", ru:"Пить воду", modelAct:"手做持杯状送到嘴边，头微仰", match:["喝水","喝","Drink","drink","水を飲む"]},
-  {en:"Love", ja:"愛", ru:"Любовь", modelAct:"双手在胸前交叠轻抱", match:["爱","喜欢","Love","love","愛"]},
-  {en:"Help", ja:"手伝う", ru:"Помочь", modelAct:"一拳一掌上下相托上抬", match:["帮忙","帮","帮我","Help","help","手伝う"]},
-  {en:"I don't know", ja:"わかりません", ru:"Не знаю", modelAct:"手掌在头侧翻开并摇头", match:["不知道","不清楚","I don't know","Не знаю"]}
+  {en:"Eat", ja:"食べる", ru:"Есть", modelAct:"手做端碗状送到嘴边", match:["吃饭","食饭","食嘢","吃东西","吃","Eat","eat","食べる","Есть"]},
+  {en:"Drink water", ja:"水を飲む", ru:"Пить воду", modelAct:"手做持杯状送到嘴边，头微仰", match:["喝水","饮水","喝","Drink","drink","水を飲む"]},
+  {en:"Love", ja:"愛", ru:"Любовь", modelAct:"双手在胸前交叠轻抱", match:["爱","喜欢","喜爱","Love","love","愛"]},
+  {en:"Help", ja:"手伝う", ru:"Помочь", modelAct:"一拳一掌上下相托上抬", match:["帮忙","帮帮忙","搭把手","帮","帮我","Help","help","手伝う"]},
+  {en:"I don't know", ja:"わかりません", ru:"Не знаю", modelAct:"手掌在头侧翻开并摇头", match:["不知道","唔知","不清楚","I don't know","Не знаю"]}
 ];
 SIGNS.forEach((s,i)=>Object.assign(s, SIGN_META[i]));
 
@@ -393,7 +393,7 @@ function findSignByText(text){
 }
 
 /* ================= 通用状态 ================= */
-const state = { view:"home", src:"zh", tgt:"en", bankIndex:null, signActive:null, signStream:null, lastResult:null, convo:[], offline:false, avatarMode:"3d" };
+const state = { view:"home", src:"zh", tgt:"en", bankIndex:null, signActive:null, signStream:null, lastResult:null, convo:[], offline:false, avatarMode:"3d", asr:false };
 const $ = sel => document.querySelector(sel);
 const app = $("#app");
 
@@ -524,7 +524,7 @@ function renderHome(){
       <div class="mod"><div class="tag">核心模块 2</div><h3>手语窄场景演示</h3>
         <p class="muted">14 个固定常用手语词，每个词配内置动作示意图 + 三维卡通形象演示（IK 定手位、掌心定朝向、五指指骨定手型，逐词校准）；摄像头取景 / 上传图片 / 词卡点选 / 键盘 1–9 兜底，反向点词查看动作分解。</p></div>
       <div class="mod"><div class="tag">质量保障 + 答辩材料</div><h3>自检页 · 演示脚本 · 边界口径</h3>
-        <p class="muted">一键跑 26 条断言（词库、方言双向、离线兜底、输入转义、3D 骨骼与姿态表），现场给出通过率；「答辩说明」页内置 3 分钟演示流程、边界口径、评测占位表与常见追问预案。</p></div>
+        <p class="muted">一键跑 32 条断言（词库、方言双向、离线兜底、输入转义、多语言手语桥接、语音封装、3D 骨骼与姿态表），现场给出通过率；「答辩说明」页内置 3 分钟演示流程、边界口径、评测占位表与常见追问预案。</p></div>
     </div>
     <div class="warn" style="margin-top:20px">
       <strong>演示边界（答辩必须说清）：</strong>① 手语仅为 14 个孤立示意词的动作演示，不做连续手语识别，不做手语语音生成；② 方言文字来自离线演示词库，多语言长句在联网时由在线翻译接口完成；③ 双向为“轮流说话—等待翻译—播放结果”的轮流模式，不是零延迟同声传译。
@@ -541,12 +541,14 @@ function renderTranslate(){
         <button class="swap" id="swap" title="交换源与目标">⇄</button>
         <label>目标语言 <select id="tgt">${LANGS.map(l=>`<option value="${l.code}" ${state.tgt===l.code?"selected":""}>${l.label}</option>`).join("")}</select></label>
         <button class="ghost" id="speakBtn">🔊 朗读结果</button>
+        <button class="ghost" id="asrBtn" title="按住说一句话，结束后自动翻译成目标语言">🎤 语音输入</button>
         <button class="ghost" id="netBtn" title="现场没网时切到离线模式，只走人工词库，避免等待超时">${state.offline?"📴 离线模式":"🌐 联网模式"}</button>
       </div>
       <textarea id="freeInput" placeholder="输入要翻译的句子（支持长句），回车即可翻译，Shift+回车换行"></textarea>
       <div class="row">
         <button id="translateBtn">翻译</button>
         <span id="status" class="muted"></span>
+        <span id="asrStatus" class="muted"></span>
       </div>
       <div id="resultArea"></div>
       <div id="convoBox"></div>
@@ -564,14 +566,15 @@ function renderTranslate(){
 
   drawBank();
   renderConvo();
-  $("#src").onchange = e=>{ state.src=e.target.value; };
+  $("#src").onchange = e=>{ stopASR(); state.src=e.target.value; };
   $("#tgt").onchange = e=>{ state.tgt=e.target.value; };
-  $("#swap").onclick = ()=>{ [state.src,state.tgt]=[state.tgt,state.src]; renderTranslate(); };
+  $("#swap").onclick = ()=>{ stopASR(); [state.src,state.tgt]=[state.tgt,state.src]; renderTranslate(); };
   $("#translateBtn").onclick = ()=>doTranslate($("#freeInput").value.trim());
   $("#freeInput").onkeydown = e=>{
     if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doTranslate($("#freeInput").value.trim()); }
   };
   $("#speakBtn").onclick = speakResult;
+  const ab=$("#asrBtn"); if(ab){ ab.onclick = toggleASR; initASRBtn(); }
   const nb=$("#netBtn"); if(nb) nb.onclick = ()=>{ state.offline=!state.offline; renderTranslate(); };
   $("#bcClose").onclick = closeBigCard;
   $("#bigCard").onclick = e=>{ if(e.target.id==="bigCard") closeBigCard(); };
@@ -832,6 +835,51 @@ function renderBankResult(p, text){
   drawBank();
   focusResult();
 }
+
+/* ================= 语音输入（ASR，Web Speech API） =================
+ * 链路：麦克风 → 浏览器语音识别 → 回填输入框 → 复用既有翻译流程。
+ * 半双工按键式：点一次开始听，再点一次结束并翻译；识别中显示中间结果。
+ * 不支持 SpeechRecognition 的浏览器（含部分 Firefox / 隐私模式）保留纯文字入口。 */
+const ASR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let asrRec=null, asrReq=0;
+function asrStatus(msg){ const s=$("#asrStatus"); if(s) s.textContent=msg||""; }
+function initASRBtn(){
+  const b=$("#asrBtn"); if(!b) return;
+  if(!ASR){ b.disabled=true; b.title="当前浏览器不支持语音识别，请直接输入文字"; asrStatus("当前浏览器不支持语音识别，可直接输入文字。"); }
+}
+function startASR(){
+  if(!ASR){ asrStatus("当前浏览器不支持语音识别，可直接输入文字。"); return; }
+  const rec=new ASR();
+  rec.lang = ttsCode(state.src);
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  let finalText="";
+  const req=++asrReq;
+  rec.onresult = e=>{
+    let interim="";
+    for(const r of e.results){ interim += r[0].transcript; if(r.isFinal) finalText += r[0].transcript; }
+    const box=$("#freeInput"); if(box) box.value = finalText || interim;
+    asrStatus(finalText ? `识别中：${finalText}` : "正在听…");
+  };
+  rec.onerror = ev=>{
+    asrStatus("语音识别失败：" + (ev.error||"未知错误") + "，可直接输入文字。");
+    stopASR();
+  };
+  rec.onend = ()=>{
+    if(req!==asrReq) return; // 迟到 / 被取消的旧结果不触发翻译
+    const text=finalText.trim();
+    if(text){ const box=$("#freeInput"); if(box) box.value=text; doTranslate(text); }
+    state.asr=false; asrStatus(""); syncAsrBtn();
+  };
+  try{ rec.start(); }catch(e){ asrStatus("麦克风启动失败，可直接输入文字。"); return; }
+  asrRec=rec; state.asr=true; syncAsrBtn(); asrStatus("正在听… 再点一次结束并翻译");
+}
+function stopASR(){
+  if(asrRec){ try{ asrRec.stop(); }catch(e){} }
+  asrRec=null; state.asr=false; syncAsrBtn();
+}
+function toggleASR(){ state.asr ? stopASR() : startASR(); }
+function syncAsrBtn(){ const b=$("#asrBtn"); if(!b) return; b.textContent = state.asr?"⏹ 结束并翻译":"🎤 语音输入"; }
 
 function speakResult(){
   if(!state.lastResult || !("speechSynthesis" in window)){ alert("当前环境不支持语音朗读，可直接展示文字结果。"); return; }
@@ -1740,6 +1788,12 @@ function runSelfTest(){
   T("手语","文字→手语词桥接：你好",()=> findSignByText("你好")>=0 ? true : "未匹配");
   T("手语","文字→手语词桥接：多少钱",()=> findSignByText("多少钱")>=0 ? true : "未匹配");
   T("手语","文字→手语词桥接：不知道",()=> findSignByText("不知道")>=0 ? true : "未匹配");
+  T("手语","多语言桥接：英语 Hello",()=> findSignByText("Hello")>=0 ? true : "未匹配");
+  T("手语","多语言桥接：日语 こんにちは",()=> findSignByText("こんにちは")>=0 ? true : "未匹配");
+  T("手语","多语言桥接：俄语 Спасибо",()=> findSignByText("Спасибо")>=0 ? true : "未匹配");
+  T("手语","方言桥接：粤语 饮水",()=> findSignByText("饮水")>=0 ? true : "未匹配");
+  T("语音","ASR 语音输入已封装（含不支持降级）",()=> (typeof startASR==="function" && typeof stopASR==="function" && typeof ASR!=="undefined") ? true : "封装缺失");
+  T("语音","TTS 朗读语言码齐全",()=> LANGS.every(l=>!!l.tts) ? true : "有语言缺 tts 码");
   T("3D","手部结构：4 指 ×3 段 + 拇指 2 段（含小指）",()=> (BODY.finger.length===4 && BODY.finger.every(f=>f.length===3) && BODY.thumb.length===2) ? true : "结构不全");
   T("3D","骨骼配色齐全（骨段 / 关节 / 手部）",()=> (AVATAR_COLOR.skin&&AVATAR_COLOR.hoodie&&AVATAR_COLOR.hair&&AVATAR_COLOR.blush) ? true : "缺色值");
   T("3D","关节组 ≥ 20 个（现场建模计数）",()=>{
@@ -1797,7 +1851,7 @@ function renderDefense(){
       <table>
         <tr><th style="width:30%">可能被问到</th><th>建议回答口径</th></tr>
         <tr><td>手语是不是已经能实时翻译？</td><td>不是。当前只做 14 个孤立常用词的动作示意图 + 三维卡通形象演示，验证“摄像头 → 关键点 → 分类 → 文字”这条链路的产品形态；连续手语识别和手语生成不在本版范围内。</td></tr>
-        <tr><td>长句翻译是本地翻译的吗？</td><td>联网时调用在线翻译接口完成长句互译，断网回落内置离线词库；正式链路规划为 ASR（语音识别）→ 术语库后编辑 → 翻译 → TTS 合成，翻译质量由术语表和评测集约束。</td></tr>
+        <tr><td>长句翻译是本地翻译的吗？</td><td>联网时调用在线翻译接口完成长句互译，断网回落内置离线词库；本版已接入基础 ASR 语音输入（按键半双工，识别回填后复用翻译链路）与 TTS 朗读，方言专用 ASR 仍在规划中；翻译质量由术语表和评测集约束。</td></tr>
         <tr><td>“双向”是同声传译吗？</td><td>是轮流式双向：一方说完、系统出结果、另一方再回应；不承诺零延迟同传。手语侧同样是轮流双向演示。</td></tr>
         <tr><td>为什么不直接训练一个大模型？</td><td>大一阶段核心工作是串起链路、建术语表、做评测集和 baseline 对比；模型以调用现成 API / 开源模型为主，把精力放在真实场景闭环和效果验证上。</td></tr>
         <tr><td>数据从哪来？</td><td>演示词库为日常场景手工整理；后续评测计划采集 50–100 条方言语音、每个手语词若干段样本，人工标注后计算识别准确率与字错率。</td></tr>
