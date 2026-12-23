@@ -54,9 +54,9 @@ for (const a of anchors) {
   check(`关键锚点：${a}`, inline.includes(a));
 }
 
-// 5. 断言计数应为 32
+// 5. 断言计数应为 35
 const tCount = (inline.match(/\bT\(/g) || []).length;
-check('自检断言计数 = 32', tCount === 32, `实际 ${tCount} 条`);
+check('自检断言计数 = 35', tCount === 35, `实际 ${tCount} 条`);
 
 // 6. 手语词 14 个、语言 6 种
 const signCount = (inline.match(/match:\[/g) || []).length;

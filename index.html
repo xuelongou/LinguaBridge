@@ -520,11 +520,11 @@ function renderHome(){
     </div>
     <div class="grid grid-3">
       <div class="mod"><div class="tag">核心模块 1</div><h3>方言 · 多语言互译</h3>
-        <p class="muted">普通话 ↔ 四川话 / 粤语，可切换英语 / 日语 / 俄语；支持自由输入长句，联网在线翻译（带缓存与重试）+ 离线词库兜底（四川话 40 词、粤语 22 句 + 48 词，人工整理），支持双向交换、语音朗读与一键离线模式。</p></div>
+        <p class="muted">普通话 ↔ 四川话 / 粤语，可切换英语 / 日语 / 俄语；支持自由输入长句，联网在线翻译（带缓存与重试）+ 离线词库兜底（四川话 40 词、粤语 22 句 + 48 词，人工整理），支持双向交换、语音输入（ASR）与语音朗读、一键离线模式。</p></div>
       <div class="mod"><div class="tag">核心模块 2</div><h3>手语窄场景演示</h3>
         <p class="muted">14 个固定常用手语词，每个词配内置动作示意图 + 三维卡通形象演示（IK 定手位、掌心定朝向、五指指骨定手型，逐词校准）；摄像头取景 / 上传图片 / 词卡点选 / 键盘 1–9、0 兜底，反向点词查看动作分解。</p></div>
       <div class="mod"><div class="tag">质量保障 + 答辩材料</div><h3>自检页 · 演示脚本 · 边界口径</h3>
-        <p class="muted">一键跑 32 条断言（词库、方言双向、离线兜底、输入转义、多语言手语桥接、语音封装、3D 骨骼与姿态表），现场给出通过率；「答辩说明」页内置 3 分钟演示流程、边界口径、评测占位表与常见追问预案。</p></div>
+        <p class="muted">一键跑 35 条断言（词库、方言双向、离线兜底、输入转义、多语言手语桥接、语音封装、3D 骨骼与姿态表），现场给出通过率；「答辩说明」页内置 3 分钟演示流程、边界口径、评测占位表与常见追问预案。</p></div>
     </div>
     <div class="warn" style="margin-top:20px">
       <strong>演示边界（答辩必须说清）：</strong>① 手语仅为 14 个孤立示意词的动作演示，不做连续手语识别，不做手语语音生成；② 方言文字来自离线演示词库，多语言长句在联网时由在线翻译接口完成；③ 双向为“轮流说话—等待翻译—播放结果”的轮流模式，不是零延迟同声传译。
@@ -640,7 +640,7 @@ async function mtOnline(text, from, to){
     const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${f}|${t}`;
     const j = await fetchJSON(url);
     const out = j.responseData && j.responseData.translatedText;
-    return (out && !/WARNING|quota|LIMITS/i.test(out)) ? out : null;
+    return (out && out.trim() && !/WARNING|quota|LIMITS/i.test(out)) ? out : null;
   });
   if(r1) return remember(key, r1, "在线翻译（MyMemory）");
 
@@ -649,7 +649,7 @@ async function mtOnline(text, from, to){
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${f}&tl=${t}&dt=t&q=${encodeURIComponent(text)}`;
     const j = await fetchJSON(url);
     const out = (j[0]||[]).map(x=>x[0]).join("");
-    return (out && !/WARNING|quota|LIMITS/i.test(out)) ? out : null;
+    return (out && out.trim() && !/WARNING|quota|LIMITS/i.test(out)) ? out : null;
   });
   if(r2) return remember(key, r2, "在线翻译（Google）");
   return null;
@@ -661,10 +661,13 @@ function remember(key, text, src){
 }
 
 /* 离线规则兜底：仅英语，词表 + 常用句式，仅供演示 */
-const DICT_EN = {"我":"I","你":"you","他":"he","她":"she","这":"this","那":"that","想":"want to","去":"go to","是":"am/is/are","有":"have","看":"see","说":"speak","翻译":"translate","请":"please","怎么":"how","走":"get to","迷路":"lost","帮助":"help","慢一点":"slower","今天":"today","很":"very","好":"good","附近":"nearby","多少":"how much","什么":"what","哪里":"where","喜欢":"like","要":"want","医院":"hospital","药店":"pharmacy","地铁站":"subway station","洗手间":"restroom","医生":"doctor","头疼":"headache","学生":"student","天气":"weather","票":"ticket","路":"way","水":"water","饭":"meal","菜":"dish","车":"car","学校":"school","朋友":"friend","老师":"teacher","同学":"classmate","家":"home","手机":"phone","电脑":"computer","衣服":"clothes","老虎":"tiger","猫":"cat","狗":"dog","书":"book","东西":"thing","句子":"sentence","钱":"money","谢谢":"thank you","对不起":"sorry","再见":"goodbye","你好":"hello","早上好":"good morning","苹果":"apple","茶":"tea","咖啡":"coffee","商店":"shop","银行":"bank","饭店":"restaurant","车站":"station","公园":"park","图书馆":"library","宿舍":"dorm","食堂":"canteen"};
+const DICT_EN = {"我":"I","你":"you","他":"he","她":"she","这":"this","那":"that","想":"want to","去":"go to","是":"am/is/are","有":"have","看":"see","说":"speak","翻译":"translate","请":"please","怎么":"how","走":"get to","迷路":"lost","帮助":"help","慢一点":"slower","今天":"today","很":"very","好":"good","附近":"nearby","多少":"how much","什么":"what","哪里":"where","喜欢":"like","要":"want","医院":"hospital","药店":"pharmacy","地铁站":"subway station","洗手间":"restroom","医生":"doctor","头疼":"headache","学生":"student","天气":"weather","票":"ticket","路":"way","水":"water","饭":"meal","菜":"dish","车":"car","学校":"school","朋友":"friend","老师":"teacher","同学":"classmate","家":"home","手机":"phone","电脑":"computer","衣服":"clothes","老虎":"tiger","猫":"cat","狗":"dog","书":"book","东西":"thing","句子":"sentence","钱":"money","谢谢":"thank you","对不起":"sorry","再见":"goodbye","你好":"hello","早上好":"good morning","苹果":"apple","茶":"tea","咖啡":"coffee","商店":"shop","银行":"bank","饭店":"restaurant","车站":"station","公园":"park","图书馆":"library","宿舍":"dorm","食堂":"canteen","喝":"drink","吃":"eat","不舒服":"don't feel well","帮忙":"help me","几点":"what time","现在":"now","明天":"tomorrow","昨天":"yesterday","为什么":"why","谁":"who","出租车":"taxi","公共汽车":"bus"};
 function dictPhrase(s){ return s.split(/([，。？！、\s]+)/).map(w=>DICT_EN[w]||w).join(" ").replace(/\s+/g," ").trim(); }
 function offlineEn(text){
-  let m = text.match(/请问(.+?)在哪/) || text.match(/(.+?)在哪里/); if(m) return `Where is ${dictPhrase(m[1])}?`;
+  if(/我不舒服/.test(text)) return "I don't feel well.";
+  if(/现在几点/.test(text)) return "What time is it now?";
+  if(/^帮我/.test(text)){ const rest=text.replace(/^帮我/,"").trim(); return rest?`Help me ${dictPhrase(rest)}.`:"Help me."; }
+  m = text.match(/请问(.+?)在哪/) || text.match(/(.+?)在哪里/); if(m) return `Where is ${dictPhrase(m[1])}?`;
   m = text.match(/我想去(.+)/); if(m) return `I want to go to ${dictPhrase(m[1])}.`;
   m = text.match(/我有点(.+)/); if(m) return `I have a slight ${dictPhrase(m[1])}.`;
   m = text.match(/我是(.+)/); if(m) return `I am ${dictPhrase(m[1])}.`;
@@ -1792,7 +1795,10 @@ function runSelfTest(){
   T("四川话","四川话→普通话：啥子 = 什么",()=> scTranslate("啥子","sc","zh")==="什么" ? true : "得到 "+scTranslate("啥子","sc","zh"));
   T("四川话","普通话→四川话：我不知道 = 我不晓得",()=> scTranslate("我不知道","zh","sc")==="我不晓得" ? true : "得到 "+scTranslate("我不知道","zh","sc"));
   T("四川话","四川话词表 ≥ 35 条",()=> Object.keys(SC_ZH).length>=35 ? true : "实际 "+Object.keys(SC_ZH).length);
+  T("方言","普通话→方言反向映射可回退",()=> (Object.keys(ZH_YUE).length>0 && Object.keys(ZH_SC).length>0) ? true : "反向映射为空");
   T("翻译","离线英语句式：请问医院在哪",()=> /Where is/i.test(offlineEn("请问医院在哪")||"") ? true : "未命中句式");
+  T("翻译","离线英语句式：我不舒服",()=> /don't feel well/i.test(offlineEn("我不舒服")||"") ? true : "未命中句式");
+  T("翻译","离线英语句式：帮我",()=> /Help me/i.test(offlineEn("帮我")||"") ? true : "未命中句式");
   T("翻译","在线结果缓存已就绪",()=> (typeof MT_CACHE==="object" && typeof MT_CACHE.get==="function") ? true : "缓存不可用");
   T("翻译","离线模式开关可用",()=> typeof state.offline==="boolean" ? true : "开关字段缺失");
   T("安全","用户输入 <b> 被转义",()=> esc("<b>")==="&lt;b&gt;" ? true : "得到 "+esc("<b>"));

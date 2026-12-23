@@ -53,7 +53,7 @@ LinguaBridge/
 | `speakResult()` | TTS 朗读译文 |
 | `findSignByText()` / `signBridgeBtn()` / `wireToSign()` | 文字 → 手语词桥接 |
 | `buildAvatar()` / `SIGN_POSE` / `SIGN_POSE_2D` / `SIGN_HAND` | 3D 形象建模、3D/2D 姿态表、6 套手型 |
-| `runSelfTest()` | 自检断言（`T(group,name,fn)`），当前 32 条 |
+| `runSelfTest()` | 自检断言（`T(group,name,fn)`），当前 35 条 |
 | `esc()` | 用户输入 HTML 转义，所有 `innerHTML` 拼接前必须过一遍 |
 
 ## 5. 运行与测试
